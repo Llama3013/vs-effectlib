@@ -214,6 +214,7 @@ namespace EffectLib
                 () => ctx.TemporalStabilityGain = 0f
             );
             Drop(ctx.Respawn, "respawn", () => ctx.Respawn = false);
+            Drop(ctx.ReturnToDeath, "returnToDeath", () => ctx.ReturnToDeath = false);
             Drop(ctx.Reshape, "reshape", () => ctx.Reshape = false);
             Drop(ctx.SizePermanent, "sizePermanent", () => ctx.SizePermanent = false);
             Drop(ctx.ResetsEffects, "resetsEffects", () => ctx.ResetsEffects = false);

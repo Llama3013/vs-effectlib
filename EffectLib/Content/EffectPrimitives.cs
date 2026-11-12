@@ -75,6 +75,8 @@ namespace EffectLib
                 ctx => ctx.TemporalStabilityGain = ctx.PotencyMul),
             new("respawn", EffectValueKind.Flag, true, "Teleport to spawn", null,
                 ctx => ctx.Respawn = true),
+            new("returntodeath", EffectValueKind.Flag, true, "Teleport to last death point", null,
+                ctx => ctx.ReturnToDeath = true),
             new("reshape", EffectValueKind.Flag, true, "Reopen character customisation", null,
                 ctx => ctx.Reshape = true),
         ];

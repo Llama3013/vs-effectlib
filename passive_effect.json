@@ -2,7 +2,7 @@
 // Merge "behaviors" and "attributes" into your item's JSON.
 // Everything is optional except effectId and activation. Comment out (//) the lines you don't want.
 // Carried effects last as long as the item stays in inventory or specified location - there is no duration (unless "oneShot" is set).
-// Not allowed here (ignored with a log warning): one-time actions (respawn, reshape, retainedNutrition,
+// Not allowed here (ignored with a log warning): one-time actions (respawn, returnToDeath, reshape, retainedNutrition,
 // temporalStabilityGain, sizePermanent), resetsEffects, stacking, and health without tickSec. "oneShot" items allow all of these.
 
   "behaviors": [

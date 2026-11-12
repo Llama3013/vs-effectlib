@@ -13,6 +13,8 @@ namespace EffectLib
         {
             if (ctx.Respawn)
                 UtilityEffects.ApplyRespawn(entity);
+            if (ctx.ReturnToDeath)
+                UtilityEffects.ApplyReturnToDeath(entity);
             if (ctx.Reshape)
                 UtilityEffects.ApplyReshape(entity);
             if (Math.Abs(ctx.RetainedNutrition) > float.Epsilon)

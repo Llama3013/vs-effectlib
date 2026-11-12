@@ -143,6 +143,7 @@
       "retainedNutrition": 0.5,               // Pool all 5 food groups, keep this fraction, split it evenly between them
       "temporalStabilityGain": 0.3,            // +0.3 = +30% temporal stability
       "respawn": true,                         // Teleport to your spawn point
+      "returnToDeath": true,                   // Teleport to where you last died. Refused, costing nothing, if you have no death point. The recall blocks below apply to this too
       "blockRecallOnVessel": true,             // (default true) Can't teleport while in a boat. HIGHLY RECOMMENDED TO LEAVE THIS ALONE but you can change it if you want
       "blockRecallOnMount": false,             // (default false) Can't teleport while riding an animal
       "reshape": true,                         // Lets you reopen character creation once with .charsel

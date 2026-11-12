@@ -251,6 +251,24 @@ namespace EffectLib
             entity.TeleportTo(spawn);
         }
 
+        public static void ApplyReturnToDeath(EntityPlayer entity)
+        {
+            Vec3d deathPos = LastDeathPos(entity);
+            if (deathPos != null)
+                entity.TeleportTo(deathPos);
+        }
+
+        private static Vec3d LastDeathPos(EntityPlayer entity)
+        {
+            ModSystemCorpseReturnTeleporter deaths =
+                entity.Api.ModLoader.GetModSystem<ModSystemCorpseReturnTeleporter>();
+            return deaths != null
+                && deaths.lastDeathLocations.TryGetValue(entity.PlayerUID, out Vec3d pos)
+                && pos.Y < BlockPos.DimensionBoundary
+                ? pos
+                : null;
+        }
+
         public static void ApplyTemporalStability(EntityAgent byEntity, float stabilityGain)
         {
             EntityBehaviorTemporalStabilityAffected stabilityBehavior =
@@ -275,15 +293,19 @@ namespace EffectLib
 
         // Blocks recall while mounted on a vessel (would strand the vessel).
         public static bool IsRecallOnVessel(EntityAgent byEntity, EffectContext ctx) =>
-            ctx.Respawn
+            ctx.Recalls
             && ctx.BlockRecallOnVessel
             && byEntity.MountedOn?.MountSupplier?.OnEntity?.HasBehavior("seatable") == true;
 
         // Blocks recall while mounted on a ridden animal - off by default, opt in per effect.
         public static bool IsRecallOnMount(EntityAgent byEntity, EffectContext ctx) =>
-            ctx.Respawn
+            ctx.Recalls
             && ctx.BlockRecallOnMount
             && byEntity.MountedOn?.MountSupplier?.OnEntity?.HasBehavior("rideable") == true;
+
+        // Blocks return to death when there's no death point to go back to.
+        public static bool IsMissingDeathPoint(EntityAgent byEntity, EffectContext ctx) =>
+            ctx.ReturnToDeath && byEntity is EntityPlayer player && LastDeathPos(player) == null;
 
         // Blocks a grow/shrink effect once the player is already at that size limit.
         public static bool IsSizeAtLimit(EntityAgent byEntity, EffectContext ctx) =>
@@ -311,6 +333,8 @@ namespace EffectLib
                 return "effectlib:boat-block";
             if (IsRecallOnMount(byEntity, ctx))
                 return "effectlib:mount-block";
+            if (IsMissingDeathPoint(byEntity, ctx))
+                return "effectlib:no-death-point";
             if (IsSizeAtLimit(byEntity, ctx))
             {
                 bool growing = ctx.SizeChange > 0;

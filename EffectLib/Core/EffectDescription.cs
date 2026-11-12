@@ -50,6 +50,8 @@ namespace EffectLib
                 yield return (Label("weight"), $"{ctx.Weight:+0.#;-0.#}kg");
             if (ctx.Respawn)
                 yield return (Label("respawn"), null);
+            if (ctx.ReturnToDeath)
+                yield return (Label("returntodeath"), null);
             if (ctx.Reshape)
                 yield return (Label("reshape"), null);
             if (Math.Abs(ctx.RetainedNutrition) > float.Epsilon)

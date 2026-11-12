@@ -104,6 +104,11 @@ namespace EffectLib
         public float RetainedNutrition { get; set; }
         public float TemporalStabilityGain { get; set; }
         public bool Respawn { get; set; }
+        public bool ReturnToDeath { get; set; }
+
+        // Teleports the player away - the vessel and mount blocks apply to these.
+        public bool Recalls => Respawn || ReturnToDeath;
+
         public bool Reshape { get; set; }
         public bool BlockRecallOnVessel { get; set; } = true;
         public bool BlockRecallOnMount { get; set; }

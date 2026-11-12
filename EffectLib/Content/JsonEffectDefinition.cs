@@ -76,6 +76,7 @@ namespace EffectLib
             ctx.CanClimbAnywhere = def["canClimbAnywhere"].AsBool();
             ctx.CanFly = def["canFly"].AsBool();
             ctx.Respawn = def["respawn"].AsBool();
+            ctx.ReturnToDeath = def["returnToDeath"].AsBool();
             ctx.Reshape = def["reshape"].AsBool();
             ctx.BlockRecallOnVessel = def["blockRecallOnVessel"].AsBool(true);
             ctx.BlockRecallOnMount = def["blockRecallOnMount"].AsBool();

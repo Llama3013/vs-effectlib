@@ -6,6 +6,7 @@
   "flight-mount-block": "You cannot mount while flying",
   "boat-block": "You cannot recall while mounted on a vessel",
   "mount-block": "You cannot recall while mounted on an animal",
+  "no-death-point": "You have no death point to return to",
   "reshape-block": "You already have the ability to reopen character customisation by typing .charsel",
   "size-at-max": "You cannot grow any further",
   "size-at-min": "You cannot shrink any further",
@@ -47,6 +48,7 @@
 
   "health": "Health change",
   "respawn": "Teleport to spawn",
+  "returntodeath": "Teleport to last death point",
   "reshape": "Reopens character customisation",
   "nutrition": "Retains nutrition",
   "temporalstability": "Temporal stability",
