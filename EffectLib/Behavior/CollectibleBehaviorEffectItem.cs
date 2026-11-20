@@ -283,6 +283,8 @@ namespace EffectLib
         )
         {
             ClearProgressBar();
+            if (interceptedEntities.Contains(byEntity.EntityId))
+                StopUseAnimation(byEntity);
             return base.OnHeldInteractCancel(
                 secondsUsed,
                 slot,
@@ -305,10 +307,12 @@ namespace EffectLib
         {
             ClearProgressBar();
 
-            if (
-                !interceptedEntities.Remove(byEntity.EntityId)
-                || !TryResolveEffect(slot, byEntity, out _, out _, out _)
-            )
+            if (!interceptedEntities.Remove(byEntity.EntityId))
+                return;
+
+            StopUseAnimation(byEntity);
+
+            if (!TryResolveEffect(slot, byEntity, out _, out _, out _))
                 return;
 
             handling = EnumHandling.PreventDefault;
@@ -338,6 +342,13 @@ namespace EffectLib
                 byEntity.World.PlaySoundAt(AssetLocation.Create(sound, collObj.Code.Domain), byEntity, player);
             else
                 byEntity.PlayEntitySound(sound, player);
+        }
+
+        // Since 1.23 eat animation now loops, this is needed to stop it
+        private void StopUseAnimation(EntityAgent byEntity)
+        {
+            if (!string.IsNullOrWhiteSpace(animation))
+                byEntity.AnimManager?.StopAnimation(animation);
         }
 
         private void ClearProgressBar()
