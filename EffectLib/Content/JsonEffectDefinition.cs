@@ -17,9 +17,18 @@ namespace EffectLib
             ctx.ResetsEffects = def["resetsEffects"].AsBool();
             ctx.ReplaceIfActive = def["replaceIfActive"].AsBool();
             ctx.Notify = def["notify"].AsBool(true);
-            ctx.Duration = def["duration"].AsInt();
-            if (ctx.Duration < 0)
+            ctx.KeepOnDeath = def["keepOnDeath"].AsBool();
+            bool calendar = def["calendarTime"].AsBool();
+            if (calendar && Enum.TryParse(def["calendarUnit"].AsString(), true, out EnumCalendarUnit unit))
+                ctx.CalendarUnit = unit;
+
+            double duration = def["duration"].AsDouble();
+            if (duration < 0)
                 ctx.Duration = EffectContext.EndlessDuration;
+            else if (calendar)
+                ctx.SetCalendarHours(CalendarTime.ToHours(duration, ctx.CalendarUnit));
+            else
+                ctx.Duration = (int)duration;
             ctx.RepeatSec = def["repeatSec"].AsFloat();
             ctx.Chance = Math.Clamp(def["chance"].AsFloat(1f), 0f, 1f);
 
@@ -28,7 +37,11 @@ namespace EffectLib
             ctx.MaxStacks = Math.Max(1, def["maxStacks"].AsInt(EffectContext.DefaultMaxStacks));
             if (Enum.TryParse(def["stackDecay"].AsString(), true, out EnumStackDecay decay))
                 ctx.StackDecay = decay;
-            ctx.MaxDurationSec = Math.Max(0, def["maxDurationSec"].AsInt());
+            // The cap counts in the same unit as the duration.
+            if (ctx.IsCalendar)
+                ctx.SetMaxCalendarHours(CalendarTime.ToHours(def["maxDuration"].AsDouble(), ctx.CalendarUnit));
+            else
+                ctx.MaxDurationSec = Math.Max(0, def["maxDuration"].AsInt());
 
             string[] resetDomains = def["resetDomains"].AsArray<string>(null);
             if (resetDomains != null)

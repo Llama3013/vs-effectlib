@@ -82,9 +82,15 @@ namespace EffectLib
                 yield return Lang.Get("effectlib:purge");
 
             if (ctx.IsEndless)
-                yield return Lang.Get("effectlib:duration-endless");
+                yield return Lang.Get(ctx.KeepOnDeath ? "effectlib:duration-permanent" : "effectlib:duration-endless");
             else if (ctx.Duration > 0)
-                yield return Lang.Get("effectlib:duration", ctx.Duration);
+            {
+                yield return ctx.IsCalendar
+                    ? Lang.Get("effectlib:duration-calendar", CalendarTime.Describe(ctx.CalendarHours, ctx.CalendarUnit))
+                    : Lang.Get("effectlib:duration", ctx.Duration);
+                if (ctx.KeepOnDeath)
+                    yield return Lang.Get("effectlib:keep-on-death");
+            }
 
             if (ctx.Chance < 1f)
                 yield return Lang.Get("effectlib:chance", $"{ctx.Chance * 100:0.#}");
@@ -92,9 +98,13 @@ namespace EffectLib
             if (ctx.Stacking == EnumEffectStacking.Intensity && ctx.MaxStacks > 1)
                 yield return Lang.Get("effectlib:stacks-max", ctx.MaxStacks);
             else if (ctx.Stacking == EnumEffectStacking.Duration && ctx.Duration > 0)
-                yield return ctx.MaxDurationSec > 0
-                    ? Lang.Get("effectlib:stacks-duration-max", ctx.MaxDurationSec)
-                    : Lang.Get("effectlib:stacks-duration");
+                yield return ctx.MaxDurationSec <= 0 ? Lang.Get("effectlib:stacks-duration")
+                    : ctx.IsCalendar
+                        ? Lang.Get(
+                            "effectlib:stacks-duration-max-calendar",
+                            CalendarTime.Describe(ctx.MaxCalendarHours, ctx.CalendarUnit)
+                        )
+                    : Lang.Get("effectlib:stacks-duration-max", ctx.MaxDurationSec);
         }
 
         // A plain list of what the effect does, e.g. "Cold resistance, Glowing aura" - null if it

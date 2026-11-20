@@ -211,7 +211,9 @@ namespace EffectLib
             }
 
             // Timed only; instant (0) and endless (-1) untouched.
-            if (def.Duration > 0 && Math.Abs(durationMul - 1f) > 0.001f)
+            if (def.IsCalendar && Math.Abs(durationMul - 1f) > 0.001f)
+                def.SetCalendarHours(def.CalendarHours * durationMul);
+            else if (def.Duration > 0 && Math.Abs(durationMul - 1f) > 0.001f)
                 def.Duration = Math.Max(1, (int)Math.Round(def.Duration * durationMul));
 
             return def;

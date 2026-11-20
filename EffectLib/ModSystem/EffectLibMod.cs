@@ -47,6 +47,7 @@ namespace EffectLib
         {
             base.Start(api);
             EffectRegistry.Logger = api.Logger;
+            CalendarTime.Api = api;
             EffectPrimitives.RegisterAll();
 
             UtilityEffects.PlayerModelLibPresent = api.ModLoader.IsModEnabled("playermodellib");
@@ -145,7 +146,7 @@ namespace EffectLib
             if (entity?.Properties == null || !entity.HasBehavior<EntityBehaviorPlayerEffects>())
                 return;
 
-            entity.GetBehavior<EntityBehaviorPlayerEffects>()?.Manager?.ResetAll();
+            entity.GetBehavior<EntityBehaviorPlayerEffects>()?.Manager?.ClearOnDeath();
         }
 
         public override void Dispose()

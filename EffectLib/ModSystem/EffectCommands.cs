@@ -477,7 +477,11 @@ namespace EffectLib
                     .Append("  ")
                     .Append(info.Id)
                     .Append("  ")
-                    .Append(info.Endless ? "endless" : FormatTime(info.RemainingSec) + " left");
+                    .Append(
+                        info.Endless ? "endless"
+                        : info.CalendarHoursLeft > 0 ? CalendarTime.Countdown(info.CalendarHoursLeft) + " in-game left"
+                        : FormatTime(info.RemainingSec) + " left"
+                    );
                 if (Math.Abs(info.PotencyMul - 1f) > 0.001f)
                     sb.Append("  x").Append(info.PotencyMul.ToString("0.##"));
                 if (info.Stacks > 1)

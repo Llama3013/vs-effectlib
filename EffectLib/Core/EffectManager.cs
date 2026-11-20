@@ -22,6 +22,7 @@ namespace EffectLib
     public sealed class EffectManager(EntityPlayer entity)
     {
         public const string PersistKey = "effectlib:effects";
+        private const int CalendarCheckMs = 1000;
 
         private readonly EntityPlayer entity = entity;
         private readonly ICoreAPI api = entity.Api;
@@ -52,6 +53,8 @@ namespace EffectLib
 
         public IReadOnlyCollection<string> ActiveIds => active.Keys;
 
+        private double NowHours => entity.World.Calendar?.TotalHours ?? 0;
+
         public List<ActiveEffectInfo> GetActiveEffects()
         {
             long nowMs = entity.World.ElapsedMilliseconds;
@@ -64,7 +67,8 @@ namespace EffectLib
                     pair.Value.Effect.Context.IsEndless ? 0 : RemainingSec(pair.Value, nowMs),
                     pair.Value.Effect.Context.PotencyMul,
                     pair.Value.Effect.Context.IsEndless,
-                    pair.Value.Effect.Context.Stacks
+                    pair.Value.Effect.Context.Stacks,
+                    pair.Value.Effect.Context.IsCalendar ? RemainingHours(pair.Value) : 0
                 )),
             ];
         }
@@ -133,6 +137,7 @@ namespace EffectLib
                 active[id] = new ActiveEffect(effect, tickListenerId, expiryCallbackId, name)
                 {
                     ApplyMs = entity.World.ElapsedMilliseconds,
+                    ExpiresAtHours = ctx.IsCalendar ? NowHours + ctx.CalendarHours : 0,
                 };
                 RefreshEffectState();
                 SaveEffectRecord(id, ctx, name);
@@ -151,8 +156,9 @@ namespace EffectLib
         {
             EffectContext ctx = effect.Context;
 
+            // Vanilla damage-over-time runs on real time, so calendar effects tick health themselves.
             long tickListenerId = 0;
-            if (ctx.IsEndless && TicksHealth(ctx))
+            if ((ctx.IsEndless || ctx.IsCalendar) && TicksHealth(ctx))
                 tickListenerId = entity.World.RegisterGameTickListener(
                     _ => effect.ApplyHealthTick(entity),
                     (int)Math.Max(1, ctx.TickSec * 1000)
@@ -163,8 +169,10 @@ namespace EffectLib
                     (int)Math.Max(1, ctx.RepeatSec * 1000)
                 );
 
-            long expiryCallbackId = ctx.IsEndless
-                ? 0
+            // For a calendar effect this is a tick listener, not a callback - see UnregisterTimers.
+            long expiryCallbackId =
+                ctx.IsEndless ? 0
+                : ctx.IsCalendar ? entity.World.RegisterGameTickListener(_ => CheckCalendarExpiry(id), CalendarCheckMs)
                 : entity.World.RegisterCallback(
                     _ => OnExpired(id),
                     (int)Math.Min(int.MaxValue, ctx.Duration * 1000L)
@@ -189,17 +197,36 @@ namespace EffectLib
                 case EnumEffectStacking.Duration:
                     if (ctx.Duration <= 0 || prevCtx.IsEndless)
                         break;
+                    if (ctx.IsCalendar)
+                    {
+                        double prevHours = prevCtx.IsCalendar
+                            ? RemainingHours(previous)
+                            : CalendarTime.FromRealSeconds(RemainingSec(previous, entity.World.ElapsedMilliseconds));
+                        ctx.SetCalendarHours(ctx.CapCalendarHours(prevHours + ctx.CalendarHours));
+                        break;
+                    }
                     int total = RemainingSec(previous, entity.World.ElapsedMilliseconds) + ctx.Duration;
                     ctx.Duration = ctx.MaxDurationSec > 0 ? Math.Min(total, ctx.MaxDurationSec) : total;
                     break;
             }
         }
 
-        private static int RemainingSec(ActiveEffect activeEffect, long nowMs) =>
-            Math.Max(
-                0,
-                activeEffect.Effect.Context.Duration - (int)((nowMs - activeEffect.ApplyMs) / 1000)
-            );
+        private int RemainingSec(ActiveEffect activeEffect, long nowMs) =>
+            activeEffect.Effect.Context.IsCalendar
+                ? (int)Math.Min(int.MaxValue, Math.Round(RemainingHours(activeEffect) * CalendarTime.RealSecondsPerHour))
+                : Math.Max(
+                    0,
+                    activeEffect.Effect.Context.Duration - (int)((nowMs - activeEffect.ApplyMs) / 1000)
+                );
+
+        private double RemainingHours(ActiveEffect activeEffect) =>
+            Math.Max(0, activeEffect.ExpiresAtHours - NowHours);
+
+        private void CheckCalendarExpiry(string id)
+        {
+            if (active.TryGetValue(id, out ActiveEffect activeEffect) && NowHours >= activeEffect.ExpiresAtHours)
+                OnExpired(id);
+        }
 
         private void OnExpired(string id)
         {
@@ -230,6 +257,7 @@ namespace EffectLib
                 TickListenerId = tickListenerId,
                 ExpiryCallbackId = expiryCallbackId,
                 ApplyMs = entity.World.ElapsedMilliseconds,
+                ExpiresAtHours = ctx.IsCalendar ? NowHours + ctx.CalendarHours : 0,
             };
             RefreshEffectState();
             SaveEffectRecord(id, ctx, activeEffect.DisplayName);
@@ -280,9 +308,10 @@ namespace EffectLib
             RefreshEffectState();
         }
 
+        // An effect kept through death holds its repeats until the player is alive again.
         private void RepeatTick(string id)
         {
-            if (active.TryGetValue(id, out ActiveEffect activeEffect))
+            if (entity.Alive && active.TryGetValue(id, out ActiveEffect activeEffect))
                 EffectHandlers.Applied(entity, id, activeEffect.Effect.Context, api.Logger);
         }
 
@@ -290,7 +319,11 @@ namespace EffectLib
         {
             if (activeEffect.TickListenerId != 0)
                 entity.World.UnregisterGameTickListener(activeEffect.TickListenerId);
-            if (activeEffect.ExpiryCallbackId != 0)
+            if (activeEffect.ExpiryCallbackId == 0)
+                return;
+            if (activeEffect.Effect.Context.IsCalendar)
+                entity.World.UnregisterGameTickListener(activeEffect.ExpiryCallbackId);
+            else
                 entity.World.UnregisterCallback(activeEffect.ExpiryCallbackId);
         }
 
@@ -300,20 +333,24 @@ namespace EffectLib
         public void Purge(EffectPurge scope) => Purge(scope, null);
 
         // exceptId survives the purge even when the scope covers it.
-        public void Purge(EffectPurge scope, string exceptId)
+        public void Purge(EffectPurge scope, string exceptId) =>
+            PurgeSparing(scope, id => string.Equals(id, exceptId, StringComparison.OrdinalIgnoreCase));
+
+        public void ResetAll() => Purge(EffectPurge.Everything);
+
+        // Clears everything but keepOnDeath effects. A permanent size change still resets, since
+        // no effect holds it once applied.
+        public void ClearOnDeath() =>
+            PurgeSparing(EffectPurge.Everything, id => active[id].Effect.Context.KeepOnDeath);
+
+        private void PurgeSparing(EffectPurge scope, System.Func<string, bool> spares)
         {
             scope ??= EffectPurge.Everything;
 
-            foreach (
-                string id in active.Keys
-                    .Where(id => scope.Covers(id) && !string.Equals(id, exceptId, StringComparison.OrdinalIgnoreCase))
-                    .ToList()
-            )
-            {
+            foreach (string id in active.Keys.Where(id => scope.Covers(id) && !spares(id)).ToList())
                 RemoveEffect(id);
-            }
 
-            if (scope.IsEverything && exceptId == null)
+            if (scope.IsEverything && active.Count == 0)
             {
                 RemoveIfPresent(PersistKey);
                 pendingInstant.Clear();
@@ -323,7 +360,14 @@ namespace EffectLib
             EffectHandlers.Cleared(entity, scope, api.Logger);
         }
 
-        public void ResetAll() => Purge(EffectPurge.Everything);
+        // Vanilla drops damage-over-time on death, so timed health effects kept through it
+        // restart theirs for the time they have left.
+        public void OnRevived()
+        {
+            long nowMs = entity.World.ElapsedMilliseconds;
+            foreach (ActiveEffect activeEffect in active.Values)
+                activeEffect.Effect.ResumeTimedHealth(entity, RemainingSec(activeEffect, nowMs));
+        }
 
         public void PurgeFor(string effectId, EffectContext ctx)
         {
@@ -407,6 +451,24 @@ namespace EffectLib
                     else if (primitive)
                     {
                         ctx.Duration = remainingSec;
+                    }
+                    else if (ctx.IsCalendar)
+                    {
+                        // Calendar time keeps passing while the player is away (on a server), so
+                        // the effect may have run out in the meantime.
+                        double hoursLeft = record.HasAttribute("expiresAtHours")
+                            ? record.GetDouble("expiresAtHours") - NowHours
+                            : CalendarTime.FromRealSeconds(remainingSec);
+                        if (hoursLeft <= 0)
+                        {
+                            tree.RemoveAttribute(id);
+                            continue;
+                        }
+                        ctx.SetCalendarHours(
+                            ctx.Stacking == EnumEffectStacking.Duration
+                                ? ctx.CapCalendarHours(hoursLeft)
+                                : Math.Min(hoursLeft, ctx.CalendarHours)
+                        );
                     }
                     else if (ctx.Duration <= 0)
                     {
@@ -683,6 +745,10 @@ namespace EffectLib
             record.SetFloat("durationMul", ctx.DurationMul);
             record.SetInt("remainingSec", ctx.Duration);
             record.SetLong("appliedAt", entity.World.ElapsedMilliseconds);
+            if (active.TryGetValue(id, out ActiveEffect activeEffect) && activeEffect.ExpiresAtHours > 0)
+                record.SetDouble("expiresAtHours", activeEffect.ExpiresAtHours);
+            else
+                record.RemoveAttribute("expiresAtHours");
             if (ctx.Source != null)
                 record.SetString("source", ctx.Source.ToString());
             else
@@ -727,7 +793,8 @@ namespace EffectLib
         int RemainingSec,
         float PotencyMul,
         bool Endless = false,
-        int Stacks = 1
+        int Stacks = 1,
+        double CalendarHoursLeft = 0
     );
 
     internal sealed record ActiveEffect(
@@ -738,5 +805,8 @@ namespace EffectLib
     )
     {
         public long ApplyMs;
+
+        // When a calendar effect ends, in the world calendar's total hours.
+        public double ExpiresAtHours;
     }
 }

@@ -20,6 +20,7 @@ namespace EffectLib
             public AssetLocation Source;
             public long AppliedToken;
             public long ExpiryMs;
+            public double ExpiresAtHours;
             public float PotencyMul;
             public int Stacks = 1;
             public string[] ExtraLines;
@@ -133,6 +134,7 @@ namespace EffectLib
                         AppliedToken = token,
                         Endless = endless,
                         ExpiryMs = endless ? long.MaxValue : ClientNowMs + remainingSec * 1000L,
+                        ExpiresAtHours = endless ? 0 : record.GetDouble("expiresAtHours"),
                         PotencyMul = record.GetFloat("strengthMul", 1f),
                         Stacks = record.GetInt("stacks", 1),
                     };
@@ -434,7 +436,7 @@ namespace EffectLib
                 sb.Append(
                     effect.Endless
                         ? DisplayName(effect)
-                        : $"{DisplayName(effect)} - {FormatTime(RemainingSec(effect, now))}"
+                        : $"{DisplayName(effect)} - {TimerText(effect, now)}"
                 );
                 foreach (string line in effect.DetailLines ?? [])
                 {
@@ -450,6 +452,24 @@ namespace EffectLib
             if (effect.ExpiryMs == long.MaxValue)
                 return int.MaxValue;
             return (int)Math.Max(0L, (effect.ExpiryMs - nowMs + 999) / 1000);
+        }
+
+        private string TimerText(TrackedEffect effect, long nowMs) =>
+            effect.ExpiresAtHours > 0
+                ? CalendarTime.Countdown(effect.ExpiresAtHours - capi.World.Calendar.TotalHours)
+                : FormatTime(RemainingSec(effect, nowMs));
+
+        private void SyncCalendarExpiry(long nowMs)
+        {
+            foreach (TrackedEffect effect in ordered)
+                if (effect.ExpiresAtHours > 0)
+                    effect.ExpiryMs =
+                        nowMs
+                        + (long)(
+                            Math.Max(0, effect.ExpiresAtHours - capi.World.Calendar.TotalHours)
+                            * CalendarTime.RealSecondsPerHour
+                            * 1000
+                        );
         }
 
         private static string FormatTime(int sec)
@@ -484,6 +504,7 @@ namespace EffectLib
                 return;
 
             long now = ClientNowMs;
+            SyncCalendarExpiry(now);
             if (CompactStyle)
             {
                 current.GetHoverText("effectstatus")?.SetNewText(BuildCompactTooltip());
@@ -494,7 +515,7 @@ namespace EffectLib
                 {
                     current
                         .GetDynamicText("timer-" + effect.Id)
-                        ?.SetNewText(effect.Endless ? "" : FormatTime(RemainingSec(effect, now)));
+                        ?.SetNewText(effect.Endless ? "" : TimerText(effect, now));
                 }
             }
         }

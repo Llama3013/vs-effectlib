@@ -44,6 +44,7 @@
       // ---- One-shot (fire once when picked up instead of a passive effect) ----
       "oneShot": true,                         // The effect fires once when the item starts counting as carried, then works like a consumed effect:
                                                // it uses "duration", stays after the item is dropped, and is kept on relog
+      "keepOnDeath": true,                     // (oneShot) (default false) The effect survives dying
       "rollCooldownSec": 300,                  // (oneShot) Seconds between attempts. Default: the effect's duration (60 for instant or -1 duration effects).
                                                // It never fires again while the last one is still active, so "stacking" won't build up from the item
 

@@ -46,6 +46,12 @@ namespace EffectLib
             StopCarryTracking();
         }
 
+        public override void OnEntityRevive()
+        {
+            base.OnEntityRevive();
+            Manager?.OnRevived();
+        }
+
         // Call once the player is actually playing, so their inventories exist.
         public void StartCarryTracking()
         {

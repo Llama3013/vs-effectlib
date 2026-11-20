@@ -19,6 +19,10 @@ namespace EffectLib
 
         private bool TicksHealth => Context.TickSec > 0 && Math.Abs(Context.Health) > float.Epsilon;
 
+        // Timed ticking health uses vanilla damage-over-time, which runs on real time. Endless and
+        // calendar effects are ticked by EffectManager's listener instead.
+        private bool UsesVanillaDamageOverTime => TicksHealth && !Context.IsEndless && !Context.IsCalendar;
+
         // Tags this effect's vanilla damage-over-time so it can be stopped if the effect ends early.
         // Negative, so it never matches vanilla's own EnumDamageOverTimeEffectType values.
         // This is probably over engineered but this allows multiple effects to tick health at once without interfering with each other, and
@@ -45,18 +49,33 @@ namespace EffectLib
                     entity.Stats.Set(category, OwnStatCode, stat.Value, false);
             }
 
-            // Vanilla damage-over-time survives a resume by itself, and endless ticking health is
+            // Vanilla damage-over-time survives a resume by itself, and other ticking health is
             // driven by EffectManager's tick listener instead.
-            if (resume || (TicksHealth && Context.IsEndless))
+            if (resume || (TicksHealth && !UsesVanillaDamageOverTime))
                 return;
 
-            if (TicksHealth)
-                ApplyTimedHealth(entity);
+            if (UsesVanillaDamageOverTime)
+                ApplyTimedHealth(entity, Context.Duration);
             else if (instantHealth)
                 ApplyHealth(entity);
         }
 
-        public void ApplyHealthTick(EntityPlayer entity) => ApplyHealth(entity);
+        // Heals get through ReceiveDamage on a dead player, so an effect kept through death waits.
+        public void ApplyHealthTick(EntityPlayer entity)
+        {
+            if (entity.Alive)
+                ApplyHealth(entity);
+        }
+
+        // Restarts vanilla damage-over-time for the time left, after death has cleared it.
+        public void ResumeTimedHealth(EntityPlayer entity, int remainingSec)
+        {
+            if (!UsesVanillaDamageOverTime || remainingSec <= 0)
+                return;
+
+            entity.GetBehavior<EntityBehaviorHealth>()?.StopDoTEffect(DamageOverTimeType);
+            ApplyTimedHealth(entity, remainingSec);
+        }
 
         // stopDamageOverTime is false at natural expiry, so the last vanilla ticks still land.
         public void Remove(EntityPlayer entity, bool stopDamageOverTime = true)
@@ -69,7 +88,7 @@ namespace EffectLib
                     entity.GetBehavior<EntityBehaviorHealth>()?.MarkDirty();
             }
 
-            if (stopDamageOverTime && TicksHealth && !Context.IsEndless)
+            if (stopDamageOverTime && UsesVanillaDamageOverTime)
                 entity.GetBehavior<EntityBehaviorHealth>()?.StopDoTEffect(DamageOverTimeType);
         }
 
@@ -86,15 +105,15 @@ namespace EffectLib
             health.MarkDirty();
         }
 
-        private void ApplyTimedHealth(EntityPlayer entity)
+        private void ApplyTimedHealth(EntityPlayer entity, int durationSec)
         {
-            int ticks = Math.Max(1, (int)(Context.Duration / Context.TickSec));
+            int ticks = Math.Max(1, (int)(durationSec / Context.TickSec));
             entity.ReceiveDamage(
                 new DamageSource
                 {
                     Source = EnumDamageSource.Internal,
                     Type = Context.ResolveDamageType(),
-                    Duration = TimeSpan.FromSeconds(Context.Duration),
+                    Duration = TimeSpan.FromSeconds(durationSec),
                     TicksPerDuration = ticks,
                     DamageOverTimeType = DamageOverTimeType,
                     IgnoreInvFrames = true,

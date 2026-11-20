@@ -39,6 +39,9 @@
 
       // ---- Timing ----
       "duration": 120,                         // Seconds. -1 = until death. 0/unset = instant: only health + one-time actions (stats and certain utitlies need a duration).
+      "calendarTime": true,                    // (default false) Count "duration" in in-game time instead of real seconds. Sleeping makes it pass faster
+      "calendarUnit": "days",                  // (calendarTime) "minutes", "hours" (default), "days", "months" or "years". Fractions work, e.g. 1.5
+      "keepOnDeath": true,                     // (default false) The effect survives dying. With -1 duration it lasts until something clears it
       "repeatSec": 30,                         // Re-run the one-time actions every N seconds while active
                                                // Note: I haven't done much testing on -1 duration setting and repeatSec
                                                // They are both new to effectlib so let me know if it needs improvements or bug fixing
@@ -55,7 +58,7 @@
                                                // "duration": each use adds its duration to the time left instead. Stats and everything else stay the same
       "maxStacks": 5,                          // (intensity) Most stacks allowed. Default 5. Keep it low, it can get quite large quite quickly
       "stackDecay": "one",                     // (intensity) When the timer runs out: "all" (default) ends the effect, "one" drops one stack and restarts the timer
-      "maxDurationSec": 600,                   // (duration) Cap on the stacked time left, in seconds. 0/unset = no cap
+      "maxDuration": 600,                      // (duration) Cap on the stacked time left, in the same unit as "duration". 0/unset = no cap
       "exclusivityGroup": "elixirs",           // Only one effect per group at a time. A new one replaces the old. This is used to make sure players
                                                // can't just use every effect together making them a god.
       "resetsEffects": true,                   // Clear other active effects before applying...

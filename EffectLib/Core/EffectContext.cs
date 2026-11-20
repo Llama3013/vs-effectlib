@@ -32,6 +32,34 @@ namespace EffectLib
 
         public bool IsEndless => Duration == EndlessDuration;
 
+        // A calendar effect lasts CalendarHours of in-game time instead of Duration real seconds.
+        // Duration then holds the real-time equivalent at the current speed of time, for whatever
+        // still runs on real timers (creatures, carry cooldowns) - see CalendarTime.
+        public double CalendarHours { get; private set; }
+
+        // Endless or instant overrides it - e.g. a passive carry effect is always endless.
+        public bool IsCalendar => CalendarHours > 0 && Duration > 0;
+
+        // The unit the duration was written in, for its description.
+        public EnumCalendarUnit CalendarUnit { get; set; } = EnumCalendarUnit.Hours;
+
+        public double MaxCalendarHours { get; private set; }
+
+        public void SetCalendarHours(double hours)
+        {
+            CalendarHours = Math.Max(0, hours);
+            Duration = CalendarHours > 0 ? CalendarTime.ToRealSeconds(CalendarHours) : 0;
+        }
+
+        public void SetMaxCalendarHours(double hours)
+        {
+            MaxCalendarHours = Math.Max(0, hours);
+            MaxDurationSec = MaxCalendarHours > 0 ? CalendarTime.ToRealSeconds(MaxCalendarHours) : 0;
+        }
+
+        public double CapCalendarHours(double hours) =>
+            MaxCalendarHours > 0 ? Math.Min(hours, MaxCalendarHours) : hours;
+
         public bool ResetsEffects { get; set; }
 
         public bool ReplaceIfActive { get; set; }
@@ -39,6 +67,9 @@ namespace EffectLib
         public string ExclusivityGroup { get; set; }
 
         public bool Notify { get; set; } = true;
+
+        // Survives the player's death instead of being cleared with everything else.
+        public bool KeepOnDeath { get; set; }
 
         // The item whose definition built this context, if any - see EffectRegistry.Build.
         public AssetLocation Source { get; set; }
