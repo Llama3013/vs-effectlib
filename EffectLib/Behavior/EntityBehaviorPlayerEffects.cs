@@ -33,7 +33,18 @@ namespace EffectLib
             {
                 player = ep;
                 Manager = new EffectManager(ep);
+
+                // A class or trait change - from character selection, a command or another mod -
+                // re-checks class- and trait-limited effects. See EffectRequirements.
+                ep.WatchedAttributes.RegisterModifiedListener(EffectRequirements.ClassAttr, OnCharacterChanged);
+                ep.WatchedAttributes.RegisterModifiedListener(EffectRequirements.ExtraTraitsAttr, OnCharacterChanged);
             }
+        }
+
+        private void OnCharacterChanged()
+        {
+            Manager.RemoveDisallowed();
+            MarkCarryDirty();
         }
 
         public EffectManager Manager { get; private set; }

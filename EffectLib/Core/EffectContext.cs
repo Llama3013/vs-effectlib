@@ -71,12 +71,17 @@ namespace EffectLib
         // Survives the player's death instead of being cleared with everything else.
         public bool KeepOnDeath { get; set; }
 
-        // The item whose definition built this context, if any - see EffectRegistry.Build.
+        // The item the effect came from, if any. Icons use the registration's IconSource.
         public AssetLocation Source { get; set; }
 
         public List<string> ResetDomains { get; } = [];
 
         public List<string> ResetEffectIds { get; } = [];
+
+        public List<string> RequiresClass { get; } = [];
+        public List<string> ExcludesClass { get; } = [];
+        public List<string> RequiresTraits { get; } = [];
+        public List<string> ExcludesTraits { get; } = [];
 
         public float Health { get; set; }
 
@@ -161,6 +166,8 @@ namespace EffectLib
             get => glowStrength;
             set => glowStrength = Math.Clamp(value, 0, GlowPatch.MaxGlowStrength);
         }
+        public int GlowHue { get; set; }
+        public int GlowSaturation { get; set; }
         public bool WaterBreathe { get; set; }
         public bool ColdResist { get; set; }
         public float FallDamageReduction { get; set; }

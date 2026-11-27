@@ -50,7 +50,13 @@
                                                // They are both new to effectlib so let me know if it needs improvements or bug fixing
       "chance": 0.5,                           // 0-1 chance the effect applies when used. Default 1 = always. A miss still uses up the item
 
- 
+      // ---- Who it works for. Any class or trait code works, vanilla or modded ----
+      "requiresClass": ["hunter", "commoner"], // Only these classes can use it. Anyone else is refused and the item isn't used up
+      "excludesClass": ["malefactor"],         // These classes can't use it
+      "requiresTraits": ["bowyer"],            // Needs at least one of these traits. Counts traits other mods add too
+      "excludesTraits": ["frail"],             // Doesn't work with any of these traits
+                                               // Every list you set has to pass. A class or trait change drops effects the player no longer qualifies for
+                                               // A thrown item just doesn't affect a player who doesn't qualify
 
       // ---- Stacking and clearing ----
       "replaceIfActive": true,                 // Can reuse while effect is already active to restart it, even if the server turned global refreshing off
@@ -116,6 +122,11 @@
 
       // ---- Abilities (last for the duration) ----
       "glowStrength": 12,                      // Give off light, 0-31. The strongest active glow wins
+      "glowHue": 5,                            // Colour of the glow, 0-63, same as a block's lightHsv. E.g. 5 = orange, 42 = blue
+      "glowSaturation": 7,                     // How coloured the glow is, 0-7. Default 0 = white
+                                               // Apologies for the maths but if you want a specific colour then pick a colour in HSV at https://colorpicker.dev/ then convert:
+                                               // glowHue = round(H / 5.625), 64 wraps to 0. glowSaturation = round(S% / 14.3)
+                                               // This is just how the vanilla Vintagestory stores the colour
       "waterBreathe": true,                    // Breathe underwater
       "coldResist": true,                      // Immune to cold damage by setting the player's temp to normal while active. (I don't think it stops frost damage)
       "canFly": true,                          // Fly freely. Server config can fully disable this feature (AllowFly)
@@ -151,7 +162,6 @@
       "blockRecallOnMount": false,             // (default false) Can't teleport while riding an animal
       "reshape": true,                         // Lets you reopen character creation once with .charsel
       "blockReshapeReentry": true              // (default true) Can't use again until .charsel has been used. Turn off if the item is meant for multiple effects and
-
                                                // not just charsel ability
     }
   }

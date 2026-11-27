@@ -16,6 +16,8 @@ namespace EffectLib
         public const string NoClimb = "effectlib:noClimb";
         public const string ClimbReach = "effectlib:climbReach";
         public const string GlowStrength = "effectlib:glowStrength";
+        public const string GlowHue = "effectlib:glowHue";
+        public const string GlowSaturation = "effectlib:glowSaturation";
         public const string NoGravity = "effectlib:noGravity";
     }
 
@@ -338,6 +340,17 @@ namespace EffectLib
 
         public void ResetAll() => Purge(EffectPurge.Everything);
 
+        // After a class or trait change, drops the effects the player no longer qualifies for.
+        public void RemoveDisallowed()
+        {
+            foreach (
+                string id in active.Keys
+                    .Where(id => !EffectRequirements.Allows(entity, active[id].Effect.Context))
+                    .ToList()
+            )
+                RemoveEffect(id);
+        }
+
         // Clears everything but keepOnDeath effects. A permanent size change still resets, since
         // no effect holds it once applied.
         public void ClearOnDeath() =>
@@ -517,6 +530,8 @@ namespace EffectLib
             bool canFly = false;
             bool canClimb = false;
             int glowStrength = 0;
+            int glowHue = 0;
+            int glowSaturation = 0;
             float fallDamageReduction = 0f;
             bool noFallDamage = false;
             bool disableClimbing = false;
@@ -537,8 +552,13 @@ namespace EffectLib
                 noFallDamage |= ctx.NoFallDamage && allowFall;
                 disableClimbing |= ctx.DisableClimbing && allowClimb;
                 noGravity |= ctx.NoGravity && allowFly;
+                // The strongest glow brings its colour with it. I don't know if the engine can blend them, but for now its just the strongest.
                 if (ctx.GlowStrength > glowStrength)
+                {
                     glowStrength = ctx.GlowStrength;
+                    glowHue = ctx.GlowHue;
+                    glowSaturation = ctx.GlowSaturation;
+                }
                 if (allowFall && ctx.FallDamageReduction > fallDamageReduction)
                     fallDamageReduction = ctx.FallDamageReduction;
                 knockbackResistance += ctx.KnockbackResistance;
@@ -553,6 +573,8 @@ namespace EffectLib
             SetEffectBool(EffectAttr.ColdResist, coldResist);
             SetEffectBool(EffectAttr.CanFly, canFly);
             SetEffectInt(EffectAttr.GlowStrength, glowStrength);
+            SetEffectInt(EffectAttr.GlowHue, glowHue);
+            SetEffectInt(EffectAttr.GlowSaturation, glowSaturation);
 
             // Player movement is simulated client-side, so these are mirrored there too - see
             // PlayerPhysicsSync.

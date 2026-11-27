@@ -148,6 +148,9 @@ namespace EffectLib
 
         public static AssetLocation IconSourceOf(string effectId) => Resolve(effectId)?.IconSource;
 
+        public static AssetLocation IconSourceOf(string effectId, AssetLocation source) =>
+            Resolve(effectId, source)?.IconSource;
+
         public static AssetLocation IconTextureOf(string effectId) => Resolve(effectId)?.IconTexture;
 
         public static AssetLocation IconTextureOf(string effectId, AssetLocation source) =>
@@ -191,7 +194,7 @@ namespace EffectLib
                 PotencyMul = potencyMul,
                 DurationMul = durationMul,
                 ExclusivityGroup = entry.ExclusivityGroup,
-                Source = entry.IconSource,
+                Source = source,
             };
 
             entry.Builder(def);

@@ -53,6 +53,11 @@ namespace EffectLib
                     resetEffectIds.Select(id => EffectIds.Qualify(id, domain)).Where(id => id != null)
                 );
 
+            ctx.RequiresClass.AddRange(def["requiresClass"].AsArray<string>([]));
+            ctx.ExcludesClass.AddRange(def["excludesClass"].AsArray<string>([]));
+            ctx.RequiresTraits.AddRange(def["requiresTraits"].AsArray<string>([]));
+            ctx.ExcludesTraits.AddRange(def["excludesTraits"].AsArray<string>([]));
+
             Dictionary<string, float> stats = def["stats"]
                 .AsObject<Dictionary<string, float>>(null);
             if (stats != null)
@@ -76,6 +81,8 @@ namespace EffectLib
             }
 
             ctx.GlowStrength = def["glowStrength"].AsInt();
+            ctx.GlowHue = def["glowHue"].AsInt();
+            ctx.GlowSaturation = def["glowSaturation"].AsInt();
             ctx.TemporalStabilityGain = def["temporalStabilityGain"].AsFloat();
             ctx.RetainedNutrition = def["retainedNutrition"].AsFloat();
             ctx.SizeChange = def["sizeChange"].AsFloat();
