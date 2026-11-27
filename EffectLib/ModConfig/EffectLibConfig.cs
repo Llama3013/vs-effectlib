@@ -22,6 +22,10 @@ namespace EffectLib
         public float MinPlayerHeight { get; set; } = UtilityEffects.DefaultMinHeight;
         public float MaxPlayerHeight { get; set; } = UtilityEffects.DefaultMaxHeight;
 
+        // Same for non-player creatures.
+        public float MinEntityHeight { get; set; } = UtilityEffects.DefaultMinHeight;
+        public float MaxEntityHeight { get; set; } = UtilityEffects.DefaultMaxHeight;
+
         // How long the hotbar/inventory must stay unchanged before carried items are re-checked.
         public float CarryScanDelaySec { get; set; } = 0.5f;
 
@@ -36,6 +40,7 @@ namespace EffectLib
         public bool AllowFall { get; set; } = true;
         public bool AllowRefresh { get; set; } = true;
         public bool AllowResize { get; set; } = true;
+        public bool AllowEntityResize { get; set; } = true;
         public bool AllowStacking { get; set; } = true;
 
         // A hand-edited file can hold values the ConfigLib ranges would never allow so I clamp everything
@@ -46,6 +51,8 @@ namespace EffectLib
             CarryDurabilityCheckIntervalSec = Math.Max(1f, CarryDurabilityCheckIntervalSec);
             MinPlayerHeight = Math.Max(0.05f, MinPlayerHeight);
             MaxPlayerHeight = Math.Max(MinPlayerHeight, MaxPlayerHeight);
+            MinEntityHeight = Math.Max(0.05f, MinEntityHeight);
+            MaxEntityHeight = Math.Max(MinEntityHeight, MaxEntityHeight);
         }
 
         public EffectLibConfigSyncPacket ToSyncPacket()

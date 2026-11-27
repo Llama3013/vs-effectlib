@@ -67,9 +67,29 @@ namespace EffectLib
                 else if (Math.Abs(ctx.Health) > float.Epsilon)
                     ApplyInstantHealth(agent, ctx);
 
-                if (ctx.StatModifiers.Count > 0 && (ctx.Duration > 0 || ctx.IsEndless))
+                bool sizes = Math.Abs(ctx.SizeChange) > float.Epsilon;
+                if (sizes && ctx.PermanentSize)
+                    UtilityEffects.ApplySizeChange(agent, ctx, EffectRegistry.DomainOf(effectId));
+
+                bool timedSize = sizes && !ctx.PermanentSize;
+                if ((ctx.StatModifiers.Count > 0 || timedSize) && (ctx.Duration > 0 || ctx.IsEndless))
+                {
                     ApplyStatEffect(agent, effectId, ctx);
+                    if (timedSize)
+                        RefreshSizeOffset(agent);
+                }
             }
+        }
+
+        internal static void RefreshSizeOffset(EntityAgent agent)
+        {
+            float offset = 0f;
+            if (UtilityEffects.IsResizeAllowed(agent))
+                foreach (KeyValuePair<(long EntityId, string EffectId), PendingStats> entry in statRemovals)
+                    if (entry.Key.EntityId == agent.EntityId && !entry.Value.Ctx.PermanentSize)
+                        offset += entry.Value.Ctx.SizeChange;
+
+            UtilityEffects.SetSizeOffset(agent, offset);
         }
 
         private static void ApplyInstantHealth(EntityAgent agent, EffectContext ctx)
@@ -188,6 +208,9 @@ namespace EffectLib
                         SetStats(target, key.EffectId, ctx);
                         ScheduleStatExpiry(target, key, ctx);
                     }
+
+                    if (Math.Abs(ctx.SizeChange) > float.Epsilon)
+                        RefreshSizeOffset(target);
                 },
                 (int)delayMs
             );
@@ -222,6 +245,9 @@ namespace EffectLib
                     .ToList()
             )
                 CancelStatEffect(agent, key);
+
+            UtilityEffects.ResetPlayerSize(agent);
+            RefreshSizeOffset(agent);
         }
 
         // Pending removals hold callback ids from the world that scheduled them.
