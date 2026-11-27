@@ -25,26 +25,34 @@ namespace EffectLib
         private const string KeyBaseEntitySize = "effectlib:baseEntitySize";
         private const string KeySizeDomain = "effectlib:sizeDomain";
 
-        private static float ResolveBaseHeight(EntityPlayer entity)
+        private static float ResolveBaseHeight(Entity entity)
         {
             float stored = entity.WatchedAttributes.GetFloat(KeyBaseHeight, 0f);
             return stored >= 0.1f ? stored : entity.CollisionBox.Y2;
         }
 
+        // Players and other creatures have separate hard limits.
+        private static (float min, float max) HardSizeBounds(Entity entity) =>
+            entity is EntityPlayer
+                ? (EffectLibConfig.Loaded.MinPlayerHeight, EffectLibConfig.Loaded.MaxPlayerHeight)
+                : (EffectLibConfig.Loaded.MinEntityHeight, EffectLibConfig.Loaded.MaxEntityHeight);
+
+        public static bool IsResizeAllowed(Entity entity) =>
+            EffectPolicy.IsAllowed(entity is EntityPlayer ? EffectCapability.Resize : EffectCapability.EntityResize);
+
         // The effect's own bounds narrow the range, but can never widen past the server's hard
-        // MinPlayerHeight/MaxPlayerHeight - computed fresh per effect.
-        private static (float min, float max) EffectiveSizeBounds(EffectContext ctx)
+        // limits - computed fresh per effect.
+        private static (float min, float max) EffectiveSizeBounds(Entity entity, EffectContext ctx)
         {
-            float hardMin = EffectLibConfig.Loaded.MinPlayerHeight;
-            float hardMax = EffectLibConfig.Loaded.MaxPlayerHeight;
+            (float hardMin, float hardMax) = HardSizeBounds(entity);
             float itemMin = ctx.SizeMinHeight > 0.05f ? ctx.SizeMinHeight : hardMin;
             float itemMax = ctx.SizeMaxHeight > 0.05f ? ctx.SizeMaxHeight : hardMax;
             return (GameMath.Clamp(itemMin, hardMin, hardMax), GameMath.Clamp(itemMax, hardMin, hardMax));
         }
 
-        public static bool CanApplySizeChange(EntityPlayer entity, EffectContext ctx)
+        public static bool CanApplySizeChange(Entity entity, EffectContext ctx)
         {
-            if (!EffectPolicy.IsAllowed(EffectCapability.Resize))
+            if (!IsResizeAllowed(entity))
                 return false;
             if (Math.Abs(ctx.SizeChange) <= float.Epsilon)
                 return false;
@@ -53,13 +61,13 @@ namespace EffectLib
                 entity.WatchedAttributes.GetFloat(SizeDeltaAttr, 0f)
                 + entity.WatchedAttributes.GetFloat(SizeOffsetAttr, 0f);
             float baseHeight = ResolveBaseHeight(entity);
-            (float min, float max) = EffectiveSizeBounds(ctx);
+            (float min, float max) = EffectiveSizeBounds(entity, ctx);
             float currentHeight = GameMath.Clamp(baseHeight + currentIntent, min, max);
 
             return ctx.SizeChange > 0 ? currentHeight < max - 0.001f : currentHeight > min + 0.001f;
         }
 
-        public static bool ApplySizeChange(EntityPlayer entity, EffectContext ctx, string domain)
+        public static bool ApplySizeChange(Entity entity, EffectContext ctx, string domain)
         {
             if (!CanApplySizeChange(entity, ctx))
                 return false;
@@ -74,7 +82,7 @@ namespace EffectLib
             return true;
         }
 
-        public static void SetSizeOffset(EntityPlayer entity, float offset)
+        public static void SetSizeOffset(Entity entity, float offset)
         {
             float current = entity.WatchedAttributes.GetFloat(SizeOffsetAttr, 0f);
             if (Math.Abs(current - offset) < 0.0001f)
@@ -89,7 +97,7 @@ namespace EffectLib
 
         // Records the player's natural size before the first size change, for everything else
         // to scale from and reset to.
-        private static void EnsureBaseSize(EntityPlayer entity)
+        private static void EnsureBaseSize(Entity entity)
         {
             if (entity.WatchedAttributes.GetFloat(KeyBaseHeight, 0f) < 0.1f)
             {
@@ -108,7 +116,7 @@ namespace EffectLib
                     KeyBaseClientSize,
                     entity.Properties.Client?.Size ?? 1.0f
                 );
-                if (PlayerModelLibPresent)
+                if (PlayerModelLibPresent && entity is EntityPlayer)
                 {
                     entity.WatchedAttributes.SetFloat(
                         KeyBaseEntitySize,
@@ -125,7 +133,7 @@ namespace EffectLib
                 ResetPlayerSize(entity);
         }
 
-        public static void ResetPlayerSize(EntityPlayer entity)
+        public static void ResetPlayerSize(Entity entity)
         {
             float baseHeight = entity.WatchedAttributes.GetFloat(KeyBaseHeight, 0f);
             if (baseHeight < 0.1f)
@@ -134,7 +142,7 @@ namespace EffectLib
             entity.WatchedAttributes.SetFloat(SizeDeltaAttr, 0f);
             entity.WatchedAttributes.MarkPathDirty(SizeDeltaAttr);
 
-            if (PlayerModelLibPresent)
+            if (PlayerModelLibPresent && entity is EntityPlayer)
             {
                 float baseEntitySize = entity.WatchedAttributes.GetFloat(KeyBaseEntitySize, 0f);
                 if (baseEntitySize > 0.01f)
@@ -169,10 +177,13 @@ namespace EffectLib
             entity.WatchedAttributes.MarkPathDirty(SizeDeltaAttr);
         }
 
-        public static void ApplySizeToEntity(EntityPlayer entity)
+        public static void ApplySizeToEntity(Entity entity)
         {
             float baseHeight = entity.WatchedAttributes.GetFloat(KeyBaseHeight, 0f);
             if (baseHeight < 0.1f)
+                return;
+            // Corpse box belongs to the engine.
+            if (entity is not EntityPlayer && !entity.Alive)
                 return;
 
             float sizeDelta =
@@ -185,11 +196,8 @@ namespace EffectLib
 
             // Just re-rendering an already-accumulated delta here, no effect in scope - the hard
             // limits are the only bound that still applies.
-            float newHeight = GameMath.Clamp(
-                baseHeight + sizeDelta,
-                EffectLibConfig.Loaded.MinPlayerHeight,
-                EffectLibConfig.Loaded.MaxPlayerHeight
-            );
+            (float hardMin, float hardMax) = HardSizeBounds(entity);
+            float newHeight = GameMath.Clamp(baseHeight + sizeDelta, hardMin, hardMax);
             float scale = newHeight / baseHeight;
 
             float baseWidth = entity.WatchedAttributes.GetFloat(KeyBaseWidth, 0f);
@@ -315,10 +323,10 @@ namespace EffectLib
             && !CanApplySizeChange(player, ctx);
 
         // True if the limit hit is this effect's own (narrower) bound rather than the server's
-        // hard MinPlayerHeight/MaxPlayerHeight.
-        private static bool IsEffectOwnSizeLimit(EffectContext ctx, bool growing)
+        // hard MinPlayerHeight/MaxPlayerHeight. Players only.
+        private static bool IsEffectOwnSizeLimit(EntityPlayer player, EffectContext ctx, bool growing)
         {
-            (float min, float max) = EffectiveSizeBounds(ctx);
+            (float min, float max) = EffectiveSizeBounds(player, ctx);
             return growing
                 ? max < EffectLibConfig.Loaded.MaxPlayerHeight - 0.001f
                 : min > EffectLibConfig.Loaded.MinPlayerHeight + 0.001f;
@@ -340,7 +348,7 @@ namespace EffectLib
             if (IsSizeAtLimit(byEntity, ctx))
             {
                 bool growing = ctx.SizeChange > 0;
-                bool ownLimit = IsEffectOwnSizeLimit(ctx, growing);
+                bool ownLimit = IsEffectOwnSizeLimit((EntityPlayer)byEntity, ctx, growing);
                 return growing
                     ? (ownLimit ? "effectlib:effect-size-at-max" : "effectlib:size-at-max")
                     : (ownLimit ? "effectlib:effect-size-at-min" : "effectlib:size-at-min");

@@ -12,6 +12,12 @@ namespace EffectLib
     {
         public static void Postfix(Entity __instance)
         {
+            if (__instance is EntityAgent and not EntityPlayer)
+            {
+                AttachCreatureSize((EntityAgent)__instance);
+                return;
+            }
+
             if (__instance is not EntityPlayer player)
                 return;
 
@@ -28,6 +34,23 @@ namespace EffectLib
             // The server's EffectManager sets these directly.
             if (player.World.Side == EnumAppSide.Client)
                 PlayerPhysicsSync.Attach(player);
+        }
+
+        private static void AttachCreatureSize(EntityAgent agent)
+        {
+            // Timers don't survive restart, so drop timed size with them.
+            if (agent.World.Side == EnumAppSide.Server)
+                EntityEffects.RefreshSizeOffset(agent);
+
+            UtilityEffects.ApplySizeToEntity(agent);
+            agent.WatchedAttributes.RegisterModifiedListener(
+                UtilityEffects.SizeDeltaAttr,
+                () => UtilityEffects.ApplySizeToEntity(agent)
+            );
+            agent.WatchedAttributes.RegisterModifiedListener(
+                UtilityEffects.SizeOffsetAttr,
+                () => UtilityEffects.ApplySizeToEntity(agent)
+            );
         }
     }
 

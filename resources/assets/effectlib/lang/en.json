@@ -114,6 +114,10 @@
   "MinPlayerHeight-Comment": "Hard floor for any effect that shrinks a player, in blocks. No effect can shrink a player below this, even if its own settings ask for less.",
   "MaxPlayerHeight": "Maximum player height",
   "MaxPlayerHeight-Comment": "Hard ceiling for any effect that grows a player, in blocks. No effect can grow a player past this, even if its own settings ask for more.",
+  "MinEntityHeight": "Minimum creature height",
+  "MinEntityHeight-Comment": "Hard floor for any effect that shrinks a non-player creature, in blocks. No effect can shrink a creature below this, even if its own settings ask for less.",
+  "MaxEntityHeight": "Maximum creature height",
+  "MaxEntityHeight-Comment": "Hard ceiling for any effect that grows a non-player creature, in blocks. No effect can grow a creature past this, even if its own settings ask for more.",
   "CarryScanDelaySec": "Carried item check delay (seconds)",
   "CarryScanDelaySec-Comment": "How long a player's hotbar and inventory must stay unchanged before carried items are re-checked for their effects. Stops effects flickering on and off while scrolling through the hotbar. Raise this if you think effectlib is causing performance issues but item effects will become less responsive.",
   "CarrySafetyNetIntervalSec": "Carried item full re-check interval (seconds)",
@@ -131,6 +135,8 @@
   "AllowRefresh-Comment": "Globally allows or blocks re-applying (refreshing) an already-active effect for any effect that doesn't set its own replaceIfActive. An effect with replaceIfActive set always refreshes regardless of this setting.",
   "AllowResize": "Allow size-changing effects",
   "AllowResize-Comment": "Globally allows or blocks any effect that grows or shrinks a player, regardless of what the effect's own JSON asks for.",
+  "AllowEntityResize": "Allow size-changing effects on creatures",
+  "AllowEntityResize-Comment": "Globally allows or blocks any effect that grows or shrinks a non-player creature (splashes, coated weapons). Separate from the player setting. Creature size changes are not kept across a server restart, except permanent ones.",
   "AllowStacking": "Allow effect stacking",
   "AllowStacking-Comment": "Globally allows or blocks effects that opt into stacking (stacking: intensity or duration). When off, re-applying a stacking effect behaves like any other effect and simply refreshes it."
 }

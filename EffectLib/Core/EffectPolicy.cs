@@ -14,6 +14,8 @@ namespace EffectLib
 
         public const string Resize = "resize";
 
+        public const string EntityResize = "entityresize";
+
         public const string Stack = "stack";
     }
 
@@ -56,6 +58,7 @@ namespace EffectLib
                 EffectCapability.Fall => EffectLibConfig.Loaded.AllowFall,
                 EffectCapability.Refresh => EffectLibConfig.Loaded.AllowRefresh,
                 EffectCapability.Resize => EffectLibConfig.Loaded.AllowResize,
+                EffectCapability.EntityResize => EffectLibConfig.Loaded.AllowEntityResize,
                 EffectCapability.Stack => EffectLibConfig.Loaded.AllowStacking,
                 _ => true,
             };
