@@ -95,6 +95,9 @@ namespace EffectLib
             if (ctx.Chance < 1f)
                 yield return Lang.Get("effectlib:chance", $"{ctx.Chance * 100:0.#}");
 
+            foreach (string line in EffectRequirements.Lines(ctx))
+                yield return line;
+
             if (ctx.Stacking == EnumEffectStacking.Intensity && ctx.MaxStacks > 1)
                 yield return Lang.Get("effectlib:stacks-max", ctx.MaxStacks);
             else if (ctx.Stacking == EnumEffectStacking.Duration && ctx.Duration > 0)

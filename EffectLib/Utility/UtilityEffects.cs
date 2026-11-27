@@ -327,6 +327,8 @@ namespace EffectLib
         // Shared reshape/recall/size block check - lang key or null. Used by direct consume and EntityEffects.
         public static string GetBlockReason(EntityAgent byEntity, EffectContext ctx)
         {
+            if (byEntity is EntityPlayer player && !EffectRequirements.Allows(player, ctx))
+                return "effectlib:requirements-block";
             if (IsReshapeReentry(byEntity, ctx))
                 return "effectlib:reshape-block";
             if (IsRecallOnVessel(byEntity, ctx))

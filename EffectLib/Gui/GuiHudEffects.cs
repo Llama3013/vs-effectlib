@@ -318,7 +318,7 @@ namespace EffectLib
             }
 
             ItemStack stack =
-                StackFor(effect.Source ?? EffectRegistry.IconSourceOf(effect.Id))
+                StackFor(EffectRegistry.IconSourceOf(effect.Id, effect.Source))
                 ?? StackForEffectItem(effect.Id);
             if (stack != null)
                 effect.IconSlot = new DummySlot(stack);

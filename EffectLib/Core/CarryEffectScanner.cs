@@ -68,7 +68,11 @@ namespace EffectLib
                     continue;
 
                 EffectContext ctx = EffectRegistry.Build(id, 1f, carry.Source);
-                if (ctx == null || manager.IsGroupBlocked(ctx.ExclusivityGroup, id))
+                if (
+                    ctx == null
+                    || manager.IsGroupBlocked(ctx.ExclusivityGroup, id)
+                    || !EffectRequirements.Allows(player, ctx)
+                )
                     continue;
 
                 if (active)
@@ -105,7 +109,11 @@ namespace EffectLib
         {
             string id = carry.DeclaredEffectId;
             EffectContext ctx = EffectRegistry.Build(id, 1f, carry.Source);
-            if (ctx == null || manager.IsGroupBlocked(ctx.ExclusivityGroup, id))
+            if (
+                ctx == null
+                || manager.IsGroupBlocked(ctx.ExclusivityGroup, id)
+                || !EffectRequirements.Allows(player, ctx)
+            )
                 return;
 
             if (manager.IsActive(id) || !manager.CanApply(id))

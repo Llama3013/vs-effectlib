@@ -10,8 +10,10 @@ namespace EffectLib
     [HarmonyPatch(typeof(EntityPlayer), "LightHsv", MethodType.Getter)]
     internal static class GlowPatch
     {
-        // Light "value" is a 0-31 index (5-bit), not a 0-255 byte - anything higher overflows the
-        // engine's light-level lookup and crashes the renderer.
+        // The engine's light format, same as a block's lightHsv: hue 0-63, saturation 0-7,
+        // strength 0-31. This is the vanilla game's values.
+        public const int MaxGlowHue = 63;
+        public const int MaxGlowSaturation = 7;
         public const int MaxGlowStrength = 31;
 
         public static void Postfix(EntityPlayer __instance, ref byte[] __result)
@@ -23,7 +25,11 @@ namespace EffectLib
             // Merged, so a held light brighter than the glow isn't dimmed by it.
             __result = ColorUtil.MergeLightHSV(
                 __result,
-                [0, 0, (byte)Math.Clamp(glowStrength, 0, MaxGlowStrength)]
+                [
+                    (byte)Math.Clamp(__instance.WatchedAttributes.GetInt(EffectAttr.GlowHue), 0, MaxGlowHue),
+                    (byte)Math.Clamp(__instance.WatchedAttributes.GetInt(EffectAttr.GlowSaturation), 0, MaxGlowSaturation),
+                    (byte)Math.Clamp(glowStrength, 0, MaxGlowStrength),
+                ]
             );
         }
     }

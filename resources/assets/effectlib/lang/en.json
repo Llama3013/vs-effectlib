@@ -12,6 +12,7 @@
   "size-at-min": "You cannot shrink any further",
   "effect-size-at-max": "You cannot grow any further with this effect",
   "effect-size-at-min": "You cannot shrink any further with this effect",
+  "requirements-block": "This has no effect on your character",
 
   "effect-gain": "You feel the effects of the {0}",
   "effect-stack": "The effects of the {0} are now at x{1}",
@@ -63,6 +64,10 @@
   "duration-permanent": "Duration: permanent",
   "keep-on-death": "Lasts through death",
   "chance": "{0}% chance to take effect",
+  "requires-class": "Only for: {0}",
+  "excludes-class": "Not for: {0}",
+  "requires-traits": "Needs one of these traits: {0}",
+  "excludes-traits": "Not for characters with: {0}",
   "stacks-max": "Stacks up to {0} times",
   "stacks-duration": "Using it again adds to the time left",
   "stacks-duration-max": "Using it again adds to the time left, up to {0}s",

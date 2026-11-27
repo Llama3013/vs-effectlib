@@ -32,6 +32,11 @@
       "notify": true,                          // Chat message when the effect switches on or off. Default false (true with "oneShot")
       "chance": 0.5,                           // 0-1 chance the effect applies. Default 1 = always. Rolled once and saved on the item, so it only re-rolls
                                                // when the item moves between main hand, off hand, hotbar, backpack and worn. "oneShot" rolls every attempt
+      "requiresClass": ["hunter", "commoner"], // Only these classes get the effect. Any class or trait code works, vanilla or modded
+      "excludesClass": ["malefactor"],         // These classes don't get it
+      "requiresTraits": ["bowyer"],            // Needs at least one of these traits. Counts traits other mods add too
+      "excludesTraits": ["frail"],             // Doesn't work with any of these traits
+                                               // Every list you set has to pass. A class or trait change drops it or picks it up to match
       "order": 1,                              // Several items with the same effectId: only the highest order applies
       "exclusivityGroup": "rings",             // Only one effect per group at a time. Items in hand win, then hotbar, then backpack, then worn. This is used to make sure players
                                                // can't just use every effect together making them a god.
@@ -86,6 +91,11 @@
 
       // ---- Abilities ----
       "glowStrength": 12,                      // Give off light, 0-31. The strongest active glow wins
+      "glowHue": 5,                            // Colour of the glow, 0-63, same as a block's lightHsv. E.g. 5 = orange, 42 = blue
+      "glowSaturation": 7,                     // How coloured the glow is, 0-7. Default 0 = white
+                                               // Apologies for the maths but if you want a specific colour then pick a colour in HSV at https://colorpicker.dev/ then convert:
+                                               // glowHue = round(H / 5.625), 64 wraps to 0. glowSaturation = round(S% / 14.3)
+                                               // This is just how the vanilla Vintagestory stores the colour
       "waterBreathe": true,                    // Breathe underwater
       "coldResist": true,                      // Immune to cold damage by setting the player's temp to normal while active. (I don't think it stops frost damage)
       "canFly": true,                          // Fly freely. Server config can fully disable this feature (AllowFly)
