@@ -19,6 +19,30 @@ namespace EffectLib
         public const string GlowHue = "effectlib:glowHue";
         public const string GlowSaturation = "effectlib:glowSaturation";
         public const string NoGravity = "effectlib:noGravity";
+
+        internal static void SetBool(EntityAgent entity, string key, bool value)
+        {
+            if (!value && !entity.WatchedAttributes.HasAttribute(key))
+                return;
+            if (entity.WatchedAttributes.GetBool(key) != value)
+                entity.WatchedAttributes.SetBool(key, value);
+        }
+
+        internal static void SetInt(EntityAgent entity, string key, int value)
+        {
+            if (value == 0 && !entity.WatchedAttributes.HasAttribute(key))
+                return;
+            if (entity.WatchedAttributes.GetInt(key) != value)
+                entity.WatchedAttributes.SetInt(key, value);
+        }
+
+        internal static void SetFloat(EntityAgent entity, string key, float value)
+        {
+            if (Math.Abs(value) <= float.Epsilon && !entity.WatchedAttributes.HasAttribute(key))
+                return;
+            if (Math.Abs(entity.WatchedAttributes.GetFloat(key) - value) > float.Epsilon)
+                entity.WatchedAttributes.SetFloat(key, value);
+        }
     }
 
     public sealed class EffectManager(EntityPlayer entity)
@@ -32,8 +56,6 @@ namespace EffectLib
 
         private readonly HashSet<string> pendingInstant = new(StringComparer.OrdinalIgnoreCase);
 
-        private float? baselineFallDamageMultiplier;
-        private bool? baselineFallDamage;
         private bool? baselineCanClimbAnywhere;
         private bool? baselineCanClimb;
         private bool? baselineFreeMove;
@@ -523,7 +545,6 @@ namespace EffectLib
         {
             bool allowFly = EffectPolicy.IsAllowed(EffectCapability.Fly);
             bool allowClimb = EffectPolicy.IsAllowed(EffectCapability.Climb);
-            bool allowFall = EffectPolicy.IsAllowed(EffectCapability.Fall);
 
             bool waterBreathe = false;
             bool coldResist = false;
@@ -532,8 +553,6 @@ namespace EffectLib
             int glowStrength = 0;
             int glowHue = 0;
             int glowSaturation = 0;
-            float fallDamageReduction = 0f;
-            bool noFallDamage = false;
             bool disableClimbing = false;
             bool noGravity = false;
             float knockbackResistance = 0f;
@@ -549,7 +568,6 @@ namespace EffectLib
                 coldResist |= ctx.ColdResist;
                 canFly |= ctx.CanFly && allowFly;
                 canClimb |= ctx.CanClimbAnywhere && allowClimb;
-                noFallDamage |= ctx.NoFallDamage && allowFall;
                 disableClimbing |= ctx.DisableClimbing && allowClimb;
                 noGravity |= ctx.NoGravity && allowFly;
                 // The strongest glow brings its colour with it. I don't know if the engine can blend them, but for now its just the strongest.
@@ -559,8 +577,6 @@ namespace EffectLib
                     glowHue = ctx.GlowHue;
                     glowSaturation = ctx.GlowSaturation;
                 }
-                if (allowFall && ctx.FallDamageReduction > fallDamageReduction)
-                    fallDamageReduction = ctx.FallDamageReduction;
                 knockbackResistance += ctx.KnockbackResistance;
                 if (allowClimb)
                     climbTouchDistance += ctx.ClimbTouchDistance;
@@ -569,24 +585,22 @@ namespace EffectLib
                     sizeOffset += ctx.SizeChange;
             }
 
-            SetEffectBool(EffectAttr.WaterBreathe, waterBreathe);
-            SetEffectBool(EffectAttr.ColdResist, coldResist);
-            SetEffectBool(EffectAttr.CanFly, canFly);
-            SetEffectInt(EffectAttr.GlowStrength, glowStrength);
-            SetEffectInt(EffectAttr.GlowHue, glowHue);
-            SetEffectInt(EffectAttr.GlowSaturation, glowSaturation);
+            EffectAttr.SetBool(entity, EffectAttr.WaterBreathe, waterBreathe);
+            EffectAttr.SetBool(entity, EffectAttr.ColdResist, coldResist);
+            EffectAttr.SetBool(entity, EffectAttr.CanFly, canFly);
+            EffectAttr.SetInt(entity, EffectAttr.GlowStrength, glowStrength);
+            EffectAttr.SetInt(entity, EffectAttr.GlowHue, glowHue);
+            EffectAttr.SetInt(entity, EffectAttr.GlowSaturation, glowSaturation);
 
             // Player movement is simulated client-side, so these are mirrored there too - see
             // PlayerPhysicsSync.
-            SetEffectBool(EffectAttr.CanClimb, canClimb);
-            SetEffectBool(EffectAttr.NoClimb, disableClimbing);
-            SetEffectFloat(EffectAttr.ClimbReach, climbTouchDistance);
-            SetEffectBool(EffectAttr.NoGravity, noGravity);
+            EffectAttr.SetBool(entity, EffectAttr.CanClimb, canClimb);
+            EffectAttr.SetBool(entity, EffectAttr.NoClimb, disableClimbing);
+            EffectAttr.SetFloat(entity, EffectAttr.ClimbReach, climbTouchDistance);
+            EffectAttr.SetBool(entity, EffectAttr.NoGravity, noGravity);
 
-            SyncFallDamage(fallDamageReduction);
             SyncClimbing(canClimb);
             SyncFreeMove(canFly);
-            SyncNoFallDamage(noFallDamage);
             SyncDisableClimbing(disableClimbing);
             SyncNoGravity(noGravity);
             SyncOffset(
@@ -626,34 +640,6 @@ namespace EffectLib
             {
                 write(baseline.Value);
                 baseline = null;
-            }
-        }
-
-        private void SyncFallDamage(float reduction)
-        {
-            if (reduction > 0f)
-            {
-                baselineFallDamageMultiplier ??= entity.Properties.FallDamageMultiplier;
-                entity.Properties.FallDamageMultiplier = 1f - Math.Min(reduction, 1f);
-            }
-            else if (baselineFallDamageMultiplier.HasValue)
-            {
-                entity.Properties.FallDamageMultiplier = baselineFallDamageMultiplier.Value;
-                baselineFallDamageMultiplier = null;
-            }
-        }
-
-        private void SyncNoFallDamage(bool noFallDamage)
-        {
-            if (noFallDamage)
-            {
-                baselineFallDamage ??= entity.Properties.FallDamage;
-                entity.Properties.FallDamage = false;
-            }
-            else if (baselineFallDamage.HasValue)
-            {
-                entity.Properties.FallDamage = baselineFallDamage.Value;
-                baselineFallDamage = null;
             }
         }
 
@@ -727,29 +713,6 @@ namespace EffectLib
             flyPlayer.BroadcastPlayerData();
         }
 
-        private void SetEffectBool(string key, bool value)
-        {
-            if (!value && !entity.WatchedAttributes.HasAttribute(key))
-                return;
-            if (entity.WatchedAttributes.GetBool(key) != value)
-                entity.WatchedAttributes.SetBool(key, value);
-        }
-
-        private void SetEffectInt(string key, int value)
-        {
-            if (value == 0 && !entity.WatchedAttributes.HasAttribute(key))
-                return;
-            if (entity.WatchedAttributes.GetInt(key) != value)
-                entity.WatchedAttributes.SetInt(key, value);
-        }
-
-        private void SetEffectFloat(string key, float value)
-        {
-            if (Math.Abs(value) <= float.Epsilon && !entity.WatchedAttributes.HasAttribute(key))
-                return;
-            if (Math.Abs(entity.WatchedAttributes.GetFloat(key) - value) > float.Epsilon)
-                entity.WatchedAttributes.SetFloat(key, value);
-        }
 
         private void RemoveIfPresent(string key)
         {

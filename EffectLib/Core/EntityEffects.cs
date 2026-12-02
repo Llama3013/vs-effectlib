@@ -72,7 +72,14 @@ namespace EffectLib
                     UtilityEffects.ApplySizeChange(agent, ctx, EffectRegistry.DomainOf(effectId));
 
                 bool timedSize = sizes && !ctx.PermanentSize;
-                if ((ctx.StatModifiers.Count > 0 || timedSize) && (ctx.Duration > 0 || ctx.IsEndless))
+                bool timedState =
+                    ctx.StatModifiers.Count > 0
+                    || timedSize
+                    || ctx.GlowStrength > 0
+                    || ctx.WaterBreathe
+                    || ctx.NoFallDamage
+                    || ctx.FallDamageReduction > 0f;
+                if (timedState && (ctx.Duration > 0 || ctx.IsEndless))
                 {
                     ApplyStatEffect(agent, effectId, ctx);
                     if (timedSize)
@@ -90,6 +97,25 @@ namespace EffectLib
                         offset += entry.Value.Ctx.SizeChange;
 
             UtilityEffects.SetSizeOffset(agent, offset);
+        }
+
+        internal static void RefreshEffectAttrs(EntityAgent agent)
+        {
+            EffectContext strongest = null;
+            bool waterBreathe = false;
+            foreach (KeyValuePair<(long EntityId, string EffectId), PendingStats> entry in statRemovals)
+            {
+                if (entry.Key.EntityId != agent.EntityId)
+                    continue;
+                if (entry.Value.Ctx.GlowStrength > (strongest?.GlowStrength ?? 0))
+                    strongest = entry.Value.Ctx;
+                waterBreathe |= entry.Value.Ctx.WaterBreathe;
+            }
+
+            EffectAttr.SetInt(agent, EffectAttr.GlowHue, strongest?.GlowHue ?? 0);
+            EffectAttr.SetInt(agent, EffectAttr.GlowSaturation, strongest?.GlowSaturation ?? 0);
+            EffectAttr.SetInt(agent, EffectAttr.GlowStrength, strongest?.GlowStrength ?? 0);
+            EffectAttr.SetBool(agent, EffectAttr.WaterBreathe, waterBreathe);
         }
 
         private static void ApplyInstantHealth(EntityAgent agent, EffectContext ctx)
@@ -170,6 +196,7 @@ namespace EffectLib
             CancelStatEffect(agent, key);
             SetStats(agent, effectId, ctx);
             ScheduleStatExpiry(agent, key, ctx);
+            RefreshEffectAttrs(agent);
         }
 
         private static void SetStats(EntityAgent agent, string effectId, EffectContext ctx)
@@ -177,6 +204,7 @@ namespace EffectLib
             string statCode = AppliedEffect.StatCode(effectId);
             foreach (KeyValuePair<string, float> stat in ctx.StatModifiers)
                 agent.Stats.Set(stat.Key, statCode, stat.Value, false);
+            AppliedEffect.SetFall(agent, ctx, statCode, true);
         }
 
         private static void ScheduleStatExpiry(EntityAgent agent, (long EntityId, string EffectId) key, EffectContext ctx)
@@ -196,7 +224,7 @@ namespace EffectLib
                     if (agent.World.GetEntityById(agent.EntityId) is not EntityAgent target)
                         return;
 
-                    RemoveStats(target, stats, AppliedEffect.StatCode(key.EffectId));
+                    RemoveStats(target, stats, AppliedEffect.StatCode(key.EffectId), ctx);
 
                     // Decay "one": drop a single stack and run the timer again.
                     if (
@@ -211,6 +239,8 @@ namespace EffectLib
 
                     if (Math.Abs(ctx.SizeChange) > float.Epsilon)
                         RefreshSizeOffset(target);
+                    if (ctx.GlowStrength > 0 || ctx.WaterBreathe)
+                        RefreshEffectAttrs(target);
                 },
                 (int)delayMs
             );
@@ -224,13 +254,14 @@ namespace EffectLib
 
             if (pending.CallbackId != 0)
                 agent.World.UnregisterCallback(pending.CallbackId);
-            RemoveStats(agent, pending.Stats, AppliedEffect.StatCode(key.EffectId));
+            RemoveStats(agent, pending.Stats, AppliedEffect.StatCode(key.EffectId), pending.Ctx);
         }
 
-        private static void RemoveStats(EntityAgent agent, string[] stats, string statCode)
+        private static void RemoveStats(EntityAgent agent, string[] stats, string statCode, EffectContext ctx)
         {
             foreach (string stat in stats)
                 agent.Stats.Remove(stat, statCode);
+            AppliedEffect.SetFall(agent, ctx, statCode, false);
         }
 
         // exceptId (a stacking effect's own reset) survives, so the stack it adds to isn't wiped.
@@ -248,6 +279,7 @@ namespace EffectLib
 
             UtilityEffects.ResetPlayerSize(agent);
             RefreshSizeOffset(agent);
+            RefreshEffectAttrs(agent);
         }
 
         // Pending removals hold callback ids from the world that scheduled them.

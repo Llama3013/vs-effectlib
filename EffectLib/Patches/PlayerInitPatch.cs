@@ -15,6 +15,14 @@ namespace EffectLib
             if (__instance is EntityAgent and not EntityPlayer)
             {
                 AttachCreatureSize((EntityAgent)__instance);
+                if (
+                    __instance.World.Side == EnumAppSide.Server
+                    && (
+                        __instance.WatchedAttributes.GetInt(EffectAttr.GlowStrength) > 0
+                        || __instance.WatchedAttributes.GetBool(EffectAttr.WaterBreathe)
+                    )
+                )
+                    EntityEffects.RefreshEffectAttrs((EntityAgent)__instance);
                 return;
             }
 

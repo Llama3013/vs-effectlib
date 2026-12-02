@@ -17,6 +17,24 @@ namespace EffectLib
 
         private string OwnStatCode => StatCode(EffectId);
 
+        private const string FallFactorStat = "fallDamageFactor";
+
+        internal static void SetFall(EntityAgent entity, EffectContext ctx, string statCode, bool on)
+        {
+            if (!(ctx.NoFallDamage || ctx.FallDamageReduction > 0f) || ctx.Duration == 0)
+                return;
+
+            if (!on)
+                entity.Stats.Remove(FallFactorStat, statCode + "-fall");
+            else if (EffectPolicy.IsAllowed(EffectCapability.Fall))
+                entity.Stats.Set(
+                    FallFactorStat,
+                    statCode + "-fall",
+                    ctx.NoFallDamage ? -1f : -Math.Min(ctx.FallDamageReduction, 1f),
+                    false
+                );
+        }
+
         private bool TicksHealth => Context.TickSec > 0 && Math.Abs(Context.Health) > float.Epsilon;
 
         // Timed ticking health uses vanilla damage-over-time, which runs on real time. Endless and
@@ -48,6 +66,7 @@ namespace EffectLib
                 else
                     entity.Stats.Set(category, OwnStatCode, stat.Value, false);
             }
+            SetFall(entity, Context, OwnStatCode, true);
 
             // Vanilla damage-over-time survives a resume by itself, and other ticking health is
             // driven by EffectManager's tick listener instead.
@@ -87,6 +106,7 @@ namespace EffectLib
                 if (category == MaxHealthStat)
                     entity.GetBehavior<EntityBehaviorHealth>()?.MarkDirty();
             }
+            SetFall(entity, Context, OwnStatCode, false);
 
             if (stopDamageOverTime && UsesVanillaDamageOverTime)
                 entity.GetBehavior<EntityBehaviorHealth>()?.StopDoTEffect(DamageOverTimeType);
