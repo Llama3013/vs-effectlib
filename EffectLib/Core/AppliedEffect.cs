@@ -38,8 +38,10 @@ namespace EffectLib
         private bool TicksHealth => Context.TickSec > 0 && Math.Abs(Context.Health) > float.Epsilon;
 
         // Timed ticking health uses vanilla damage-over-time, which runs on real time. Endless and
-        // calendar effects are ticked by EffectManager's listener instead.
-        private bool UsesVanillaDamageOverTime => TicksHealth && !Context.IsEndless && !Context.IsCalendar;
+        // calendar effects are ticked by EffectManager's listener instead, and so are conditional
+        // ones, so going dormant only has to skip ticks.
+        private bool UsesVanillaDamageOverTime =>
+            TicksHealth && !Context.IsEndless && !Context.IsCalendar && !Context.HasConditions;
 
         // Tags this effect's vanilla damage-over-time so it can be stopped if the effect ends early.
         // Negative, so it never matches vanilla's own EnumDamageOverTimeEffectType values.
@@ -56,17 +58,11 @@ namespace EffectLib
             }
         }
 
-        public void Apply(EntityPlayer entity, bool resume = false, bool instantHealth = true)
+        // A dormant effect (its conditions failing) starts without its stats.
+        public void Apply(EntityPlayer entity, bool resume = false, bool instantHealth = true, bool dormant = false)
         {
-            foreach (KeyValuePair<string, float> stat in Context.StatModifiers)
-            {
-                string category = StatCategory(entity, stat.Key);
-                if (category == MaxHealthStat)
-                    ApplyMaxHealth(entity, stat.Value);
-                else
-                    entity.Stats.Set(category, OwnStatCode, stat.Value, false);
-            }
-            SetFall(entity, Context, OwnStatCode, true);
+            if (!dormant)
+                ApplyStats(entity);
 
             // Vanilla damage-over-time survives a resume by itself, and other ticking health is
             // driven by EffectManager's tick listener instead.
@@ -99,6 +95,36 @@ namespace EffectLib
         // stopDamageOverTime is false at natural expiry, so the last vanilla ticks still land.
         public void Remove(EntityPlayer entity, bool stopDamageOverTime = true)
         {
+            RemoveStats(entity);
+
+            if (stopDamageOverTime && UsesVanillaDamageOverTime)
+                entity.GetBehavior<EntityBehaviorHealth>()?.StopDoTEffect(DamageOverTimeType);
+        }
+
+        // Stats are all a dormant effect has to drop - EffectManager skips its ticks and flags.
+        public void SetDormant(EntityPlayer entity, bool dormant)
+        {
+            if (dormant)
+                RemoveStats(entity);
+            else
+                ApplyStats(entity);
+        }
+
+        private void ApplyStats(EntityPlayer entity)
+        {
+            foreach (KeyValuePair<string, float> stat in Context.StatModifiers)
+            {
+                string category = StatCategory(entity, stat.Key);
+                if (category == MaxHealthStat)
+                    ApplyMaxHealth(entity, stat.Value);
+                else
+                    entity.Stats.Set(category, OwnStatCode, stat.Value, false);
+            }
+            SetFall(entity, Context, OwnStatCode, true);
+        }
+
+        private void RemoveStats(EntityPlayer entity)
+        {
             foreach (string stat in Context.StatModifiers.Keys)
             {
                 string category = StatCategory(entity, stat);
@@ -107,9 +133,6 @@ namespace EffectLib
                     entity.GetBehavior<EntityBehaviorHealth>()?.MarkDirty();
             }
             SetFall(entity, Context, OwnStatCode, false);
-
-            if (stopDamageOverTime && UsesVanillaDamageOverTime)
-                entity.GetBehavior<EntityBehaviorHealth>()?.StopDoTEffect(DamageOverTimeType);
         }
 
         // The stat is a fraction of max health.

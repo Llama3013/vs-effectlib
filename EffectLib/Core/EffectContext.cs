@@ -83,6 +83,10 @@ namespace EffectLib
         public List<string> RequiresTraits { get; } = [];
         public List<string> ExcludesTraits { get; } = [];
 
+        // While any of these fail the effect is dormant: still running, but doing nothing.
+        public List<EffectCondition> Conditions { get; } = [];
+        public bool HasConditions => Conditions.Count > 0;
+
         public float Health { get; set; }
 
         public float TickSec { get; set; }

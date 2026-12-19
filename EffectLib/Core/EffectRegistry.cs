@@ -213,6 +213,15 @@ namespace EffectLib
                     );
             }
 
+            foreach (EffectCondition condition in def.Conditions.Where(c => !EffectValues.IsKnown(c.Value)))
+                if (warnedInstantStats.TryAdd($"{SourceKey(entry.Id, entry.IconSource)}|{condition.Value}", 0))
+                    Logger?.Warning(
+                        "[EffectLib] Effect {0} has a condition on unknown value \"{1}\". Known values: {2}",
+                        entry.Id,
+                        condition.Value,
+                        string.Join(", ", EffectValues.Names)
+                    );
+
             // Timed only; instant (0) and endless (-1) untouched.
             if (def.IsCalendar && Math.Abs(durationMul - 1f) > 0.001f)
                 def.SetCalendarHours(def.CalendarHours * durationMul);

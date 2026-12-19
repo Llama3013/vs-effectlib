@@ -57,6 +57,9 @@ namespace EffectLib
             ctx.ExcludesClass.AddRange(def["excludesClass"].AsArray<string>([]));
             ctx.RequiresTraits.AddRange(def["requiresTraits"].AsArray<string>([]));
             ctx.ExcludesTraits.AddRange(def["excludesTraits"].AsArray<string>([]));
+            ctx.Conditions.AddRange(
+                (def["conditions"].AsArray() ?? []).Select(EffectCondition.Parse).Where(c => c != null)
+            );
 
             Dictionary<string, float> stats = def["stats"]
                 .AsObject<Dictionary<string, float>>(null);

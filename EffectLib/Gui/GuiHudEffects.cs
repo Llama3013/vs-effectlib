@@ -28,6 +28,7 @@ namespace EffectLib
             public bool Synthetic;
             public string[] DetailLines;
             public bool Endless;
+            public bool Dormant;
             public bool IconResolved;
             public int IconTextureId;
             public ItemSlot IconSlot;
@@ -49,6 +50,10 @@ namespace EffectLib
         private const int IconPad = 4;
         private const int TimerHeight = 20;
         private const int BlinkSec = 15;
+
+        // Dormant effects' icons are drawn darkened.
+        private static readonly Vec4f DormantTint = new(0.4f, 0.4f, 0.4f, 1f);
+        private static readonly int DormantTintArgb = ColorUtil.ColorFromRgba(100, 100, 100, 255);
 
         private static readonly AssetLocation activeEffectHudTexture = new(
             "effectlib:textures/hud/activeeffecthud.png"
@@ -112,11 +117,21 @@ namespace EffectLib
                         continue;
 
                     long token = record.GetLong("appliedAt");
+                    bool dormant = record.GetBool("dormant");
                     if (
                         tracked.TryGetValue(pair.Key, out TrackedEffect existing)
                         && existing.AppliedToken == token
                     )
+                    {
+                        // Switching on or off keeps the timer, but changes which stats it shows.
+                        if (existing.Dormant != dormant)
+                        {
+                            existing.Dormant = dormant;
+                            existing.DetailLines = null;
+                            changed = true;
+                        }
                         continue;
+                    }
 
                     AssetLocation source = record.HasAttribute("source")
                         ? new AssetLocation(record.GetString("source"))
@@ -137,6 +152,7 @@ namespace EffectLib
                         ExpiresAtHours = endless ? 0 : record.GetDouble("expiresAtHours"),
                         PotencyMul = record.GetFloat("strengthMul", 1f),
                         Stacks = record.GetInt("stacks", 1),
+                        Dormant = dormant,
                     };
                     changed = true;
                 }
@@ -416,6 +432,8 @@ namespace EffectLib
         {
             StringBuilder sb = new();
             sb.Append(DisplayName(effect));
+            if (effect.Dormant)
+                sb.AppendLine().Append(Lang.Get("effectlib:effect-dormant"));
             foreach (string line in effect.DetailLines ?? [])
             {
                 sb.AppendLine();
@@ -438,6 +456,8 @@ namespace EffectLib
                         ? DisplayName(effect)
                         : $"{DisplayName(effect)} - {TimerText(effect, now)}"
                 );
+                if (effect.Dormant)
+                    sb.AppendLine().Append("  ").Append(Lang.Get("effectlib:effect-dormant"));
                 foreach (string line in effect.DetailLines ?? [])
                 {
                     sb.AppendLine();
@@ -552,7 +572,8 @@ namespace EffectLib
                         (float)bounds.renderY,
                         (float)bounds.OuterWidth,
                         (float)bounds.OuterHeight,
-                        50f
+                        50f,
+                        effect.Dormant ? DormantTint : null
                     );
                 }
                 else if (effect.IconSlot != null)
@@ -563,7 +584,7 @@ namespace EffectLib
                         bounds.renderY + bounds.OuterHeight / 2,
                         100,
                         (float)(bounds.OuterWidth * 0.55),
-                        ColorUtil.WhiteArgb,
+                        effect.Dormant ? DormantTintArgb : ColorUtil.WhiteArgb,
                         true,
                         false,
                         false

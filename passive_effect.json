@@ -46,6 +46,13 @@
                                                // With "oneShot": loses this amount once per attempt (hit or miss) instead. The interval still has to be set
       "destroyWhenBroken": false,              // Drained to 0: destroy the item instead of leaving it broken
 
+      // ---- When it works (players only) ----
+      "conditions": [                          // While any of these fail the effect does nothing, but keeps running (greyed out on the HUD)
+        { "value": "healthPercent", "max": 0.3 },      // min and/or max, both included. Percents are 0-1
+        { "value": "hourOfDay", "min": 20, "max": 6 }   // A min above the max wraps around: 20:00 to 6:00
+      ],                                       // Values: healthPercent, saturationPercent, temporalStability, light, hourOfDay, month, dayOfYear,
+                                               // temperature, bodyTemperature, altitude, underwater (1 or 0)
+
       // ---- One-shot (fire once when picked up instead of a passive effect) ----
       "oneShot": true,                         // The effect fires once when the item starts counting as carried, then works like a consumed effect:
                                                // it uses "duration", stays after the item is dropped, and is kept on relog

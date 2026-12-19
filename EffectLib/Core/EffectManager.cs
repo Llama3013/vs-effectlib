@@ -49,6 +49,7 @@ namespace EffectLib
     {
         public const string PersistKey = "effectlib:effects";
         private const int CalendarCheckMs = 1000;
+        private const int ConditionCheckMs = 1000;
 
         private readonly EntityPlayer entity = entity;
         private readonly ICoreAPI api = entity.Api;
@@ -64,7 +65,12 @@ namespace EffectLib
         private float? baselineClimbTouchDistance;
         private float? baselineWeight;
 
+        private long conditionListenerId;
+
         public bool IsActive(string id) => active.ContainsKey(id);
+
+        // Active, but doing nothing while its conditions fail.
+        public bool IsDormant(string id) => active.TryGetValue(id, out ActiveEffect activeEffect) && activeEffect.Dormant;
 
         public bool IsGroupBlocked(string group, string exceptId) =>
             group != null
@@ -143,8 +149,10 @@ namespace EffectLib
                 if (ctx.Duration == 0 && ctx.RepeatSec > 0f)
                     ctx.Duration = EffectContext.EndlessDuration;
 
+                bool dormant = ctx.HasConditions && ctx.Duration != 0 && !EffectCondition.AllPass(entity, ctx);
+
                 AppliedEffect effect = new(id, ctx);
-                effect.Apply(entity, resume);
+                effect.Apply(entity, resume, dormant: dormant);
 
                 if (!resume)
                     EffectHandlers.Applied(entity, id, ctx, api.Logger);
@@ -162,9 +170,11 @@ namespace EffectLib
                 {
                     ApplyMs = entity.World.ElapsedMilliseconds,
                     ExpiresAtHours = ctx.IsCalendar ? NowHours + ctx.CalendarHours : 0,
+                    Dormant = dormant,
                 };
                 RefreshEffectState();
                 SaveEffectRecord(id, ctx, name);
+                UpdateConditionListener();
 
                 return true;
             }
@@ -180,11 +190,16 @@ namespace EffectLib
         {
             EffectContext ctx = effect.Context;
 
-            // Vanilla damage-over-time runs on real time, so calendar effects tick health themselves.
+            // Vanilla damage-over-time runs on real time, so calendar effects tick health themselves,
+            // and conditional ones do so they can skip ticks while dormant.
             long tickListenerId = 0;
-            if ((ctx.IsEndless || ctx.IsCalendar) && TicksHealth(ctx))
+            if ((ctx.IsEndless || ctx.IsCalendar || ctx.HasConditions) && TicksHealth(ctx))
                 tickListenerId = entity.World.RegisterGameTickListener(
-                    _ => effect.ApplyHealthTick(entity),
+                    _ =>
+                    {
+                        if (!IsDormant(id))
+                            effect.ApplyHealthTick(entity);
+                    },
                     (int)Math.Max(1, ctx.TickSec * 1000)
                 );
             else if (ctx.RepeatSec > 0)
@@ -273,7 +288,7 @@ namespace EffectLib
             UnregisterTimers(activeEffect);
             effect.Remove(entity, stopDamageOverTime: true);
             ctx.SetStacks(ctx.Stacks - 1);
-            effect.Apply(entity, instantHealth: false);
+            effect.Apply(entity, instantHealth: false, dormant: activeEffect.Dormant);
 
             (long tickListenerId, long expiryCallbackId) = RegisterTimers(id, effect);
             active[id] = activeEffect with
@@ -330,13 +345,57 @@ namespace EffectLib
             EffectHandlers.Removed(entity, key, ctx, api.Logger);
 
             RefreshEffectState();
+            UpdateConditionListener();
         }
 
         // An effect kept through death holds its repeats until the player is alive again.
         private void RepeatTick(string id)
         {
-            if (entity.Alive && active.TryGetValue(id, out ActiveEffect activeEffect))
+            if (entity.Alive && active.TryGetValue(id, out ActiveEffect activeEffect) && !activeEffect.Dormant)
                 EffectHandlers.Applied(entity, id, activeEffect.Effect.Context, api.Logger);
+        }
+
+        // Only runs while the player has an effect with conditions.
+        private void UpdateConditionListener()
+        {
+            bool needed = active.Values.Any(activeEffect => activeEffect.Effect.Context.HasConditions);
+            if (needed && conditionListenerId == 0)
+                conditionListenerId = entity.World.RegisterGameTickListener(_ => CheckConditions(), ConditionCheckMs);
+            else if (!needed && conditionListenerId != 0)
+            {
+                entity.World.UnregisterGameTickListener(conditionListenerId);
+                conditionListenerId = 0;
+            }
+        }
+
+        // Switches conditional effects on and off. Skipped while dead, when health reads 0.
+        private void CheckConditions()
+        {
+            if (!entity.Alive)
+                return;
+
+            bool changed = false;
+            foreach (KeyValuePair<string, ActiveEffect> pair in active)
+            {
+                ActiveEffect activeEffect = pair.Value;
+                if (!activeEffect.Effect.Context.HasConditions)
+                    continue;
+
+                bool dormant = !EffectCondition.AllPass(entity, activeEffect.Effect.Context);
+                if (dormant == activeEffect.Dormant)
+                    continue;
+
+                activeEffect.Effect.SetDormant(entity, dormant);
+                activeEffect.Dormant = dormant;
+                entity.WatchedAttributes.GetTreeAttribute(PersistKey)?.GetTreeAttribute(pair.Key)?.SetBool("dormant", dormant);
+                changed = true;
+            }
+
+            if (!changed)
+                return;
+
+            RefreshEffectState();
+            entity.WatchedAttributes.MarkPathDirty(PersistKey);
         }
 
         private void UnregisterTimers(ActiveEffect activeEffect)
@@ -441,6 +500,7 @@ namespace EffectLib
             active.Clear();
 
             RefreshEffectState();
+            UpdateConditionListener();
         }
 
         public void RestoreEffects()
@@ -561,7 +621,7 @@ namespace EffectLib
             float sizeOffset = 0f;
             bool allowResize = EffectPolicy.IsAllowed(EffectCapability.Resize);
 
-            foreach (ActiveEffect activeEffect in active.Values)
+            foreach (ActiveEffect activeEffect in active.Values.Where(activeEffect => !activeEffect.Dormant))
             {
                 EffectContext ctx = activeEffect.Effect.Context;
                 waterBreathe |= ctx.WaterBreathe;
@@ -730,6 +790,7 @@ namespace EffectLib
             record.SetFloat("durationMul", ctx.DurationMul);
             record.SetInt("remainingSec", ctx.Duration);
             record.SetLong("appliedAt", entity.World.ElapsedMilliseconds);
+            record.SetBool("dormant", IsDormant(id));
             if (active.TryGetValue(id, out ActiveEffect activeEffect) && activeEffect.ExpiresAtHours > 0)
                 record.SetDouble("expiresAtHours", activeEffect.ExpiresAtHours);
             else
@@ -793,5 +854,8 @@ namespace EffectLib
 
         // When a calendar effect ends, in the world calendar's total hours.
         public double ExpiresAtHours;
+
+        // Its conditions fail, so it does nothing until they pass again.
+        public bool Dormant;
     }
 }

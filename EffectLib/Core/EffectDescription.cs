@@ -98,6 +98,9 @@ namespace EffectLib
             foreach (string line in EffectRequirements.Lines(ctx))
                 yield return line;
 
+            if (ctx.HasConditions)
+                yield return Lang.Get("effectlib:conditions");
+
             if (ctx.Stacking == EnumEffectStacking.Intensity && ctx.MaxStacks > 1)
                 yield return Lang.Get("effectlib:stacks-max", ctx.MaxStacks);
             else if (ctx.Stacking == EnumEffectStacking.Duration && ctx.Duration > 0)
