@@ -68,6 +68,8 @@
   "excludes-class": "Not for: {0}",
   "requires-traits": "Needs one of these traits: {0}",
   "excludes-traits": "Not for characters with: {0}",
+  "conditions": "Only works under certain conditions",
+  "effect-dormant": "Inactive - its conditions aren't met",
   "stacks-max": "Stacks up to {0} times",
   "stacks-duration": "Using it again adds to the time left",
   "stacks-duration-max": "Using it again adds to the time left, up to {0}s",

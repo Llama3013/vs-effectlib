@@ -58,6 +58,13 @@
                                                // Every list you set has to pass. A class or trait change drops effects the player no longer qualifies for
                                                // A thrown item just doesn't affect a player who doesn't qualify
 
+      // ---- When it works (players only) ----
+      "conditions": [                          // While any of these fail the effect does nothing, but keeps running (greyed out on the HUD)
+        { "value": "healthPercent", "max": 0.3 },      // min and/or max, both included. Percents are 0-1
+        { "value": "hourOfDay", "min": 20, "max": 6 }   // A min above the max wraps around: 20:00 to 6:00
+      ],                                       // Values: healthPercent, saturationPercent, temporalStability, light, hourOfDay, month, dayOfYear,
+                                               // temperature, bodyTemperature, altitude, underwater (1 or 0). Needs a duration
+
       // ---- Stacking and clearing ----
       "replaceIfActive": true,                 // Can reuse while effect is already active to restart it, even if the server turned global refreshing off
       "stacking": "intensity",                 // Re-using while active adds to the effect instead of restarting it. Server config can fully disable this feature (AllowStacking)
